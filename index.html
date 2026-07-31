@@ -51,6 +51,12 @@
         <button onclick="abrirModalListaTurmas()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
           ⚙️ Turmas
         </button>
+        <button onclick="abrirModalListaAusencias()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+          ⚙️ Ausências
+        </button>
+        <button onclick="abrirModalProdutividade()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+          📊 Produtividade
+        </button>
         <button onclick="abrirModal('ausencia')" class="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs transition shadow-sm">
           + Registrar Ausência
         </button>
@@ -252,6 +258,59 @@
     </div>
   </div>
 
+  <!-- MODAL: PRODUTIVIDADE -->
+  <div id="modal-produtividade" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Produtividade</h3>
+          <p class="text-[11px] text-slate-500">% de dias letivos em aula, ausente e livre no período.</p>
+        </div>
+        <button onclick="fecharModal('modal-produtividade')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
+          <select id="prod-prof" onchange="calcularEExibirProdutividade()" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="">Todos os professores</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">De</label>
+            <input type="date" id="prod-inicio" onchange="calcularEExibirProdutividade()" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Até</label>
+            <input type="date" id="prod-fim" onchange="calcularEExibirProdutividade()" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button onclick="definirPeriodoRapido('mesAtual')" class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 text-slate-600 hover:border-slate-400 transition">Este mês</button>
+          <button onclick="definirPeriodoRapido('mesPassado')" class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 text-slate-600 hover:border-slate-400 transition">Mês passado</button>
+          <button onclick="definirPeriodoRapido('ultimos3')" class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 text-slate-600 hover:border-slate-400 transition">Últimos 3 meses</button>
+        </div>
+      </div>
+
+      <div id="container-produtividade" class="space-y-3 pt-2 border-t border-slate-100"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: LISTA AUSÊNCIAS -->
+  <div id="modal-lista-ausencias" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Gerenciar Ausências</h3>
+          <p class="text-[11px] text-slate-500">Editar ou cancelar não depende de achar o dia certo no calendário.</p>
+        </div>
+        <button onclick="fecharModal('modal-lista-ausencias')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <div id="container-lista-ausencias" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
+    </div>
+  </div>
+
   <!-- MODAL: PENDÊNCIAS (AUSÊNCIAS SEM SUBSTITUTO) -->
   <div id="modal-pendencias" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
@@ -349,7 +408,7 @@
        de RLS lá no banco, não do segredo dessa chave. */
 
     const SUPABASE_URL = 'https://milwwjmkddnladfjncsv.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbHd3am1rZGRubGFkZmpuY3N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MTI5NzUsImV4cCI6MjEwMTA4ODk3NX0.LnMsv-pS6uPC5U4-6-dsGP3d6WIFBRxIaxe9_NXeunw';
+const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbHd3am1rZGRubGFkZmpuY3N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MTI5NzUsImV4cCI6MjEwMTA4ODk3NX0.LnMsv-pS6uPC5U4-6-dsGP3d6WIFBRxIaxe9_NXeunw';
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -591,6 +650,37 @@
         return false;
       },
 
+      // % de dias letivos (seg-sex, sem feriado) que o professor passou em aula,
+      // ausente/folga (qualquer ausência registrada no dia) ou livre, num período.
+      // Classificação é por dia inteiro, não por turno — simplificação proposital
+      // pra manter o relatório legível.
+      calcularProdutividade: (professorId, dataInicio, dataFim) => {
+        let diasLetivos = 0, diasAula = 0, diasAusente = 0, diasLivre = 0;
+        let cursor = dataInicio;
+        while (cursor <= dataFim) {
+          const diaSemana = new Date(cursor + 'T00:00:00').getDay();
+          if (diaSemana !== 0 && diaSemana !== 6 && !DB.getFeriado(cursor)) {
+            diasLetivos++;
+            const temAusencia = state.ausencias.some(a =>
+              a.professorId === professorId && a.dataInicio <= cursor && cursor <= a.dataFim
+            );
+            if (temAusencia) {
+              diasAusente++;
+            } else {
+              const temTurma = state.turmas.some(t => t.professorId === professorId && turmaAtivaEm(t, cursor, diaSemana));
+              if (temTurma) diasAula++;
+              else diasLivre++;
+            }
+          }
+          cursor = addDiasISO(cursor, 1);
+        }
+        const pct = (n) => diasLetivos ? Math.round((n / diasLetivos) * 1000) / 10 : 0;
+        return {
+          diasLetivos, diasAula, diasAusente, diasLivre,
+          pctAula: pct(diasAula), pctAusente: pct(diasAusente), pctLivre: pct(diasLivre)
+        };
+      },
+
       // retorna o motivo do conflito (string) se o substituto não estiver disponível, ou null se estiver livre
       motivoConflitoSubstituto: (substitutoId, dataInicio, dataFim, turno, ignorarAusenciaId = null) => {
         const turnosNovo = turno === 'Dia todo' ? TURNOS_TURMA : [turno];
@@ -708,12 +798,15 @@
       document.getElementById('aus-prof').addEventListener('change', atualizarSelectSubstitutoPrincipal);
       renderChipsDias();
 
+      const ehMobile = () => window.innerWidth < 640; // breakpoint 'sm' do Tailwind
+
       calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
-        initialView: 'dayGridMonth',
+        initialView: ehMobile() ? 'listWeek' : 'dayGridMonth',
         locale: 'pt-br',
         headerToolbar: { left: 'title', right: 'prev,next today' },
         selectable: true,
         dayMaxEvents: 5,
+        height: 'auto',
         dateClick: (info) => atualizarPainelStatus(info.dateStr),
         datesSet: (info) => {
           rangeVisivel = { inicio: hojeLocalISO(info.start), fimExclusivo: hojeLocalISO(info.end) };
@@ -726,6 +819,13 @@
           } else {
             atualizarPainelStatus(hojeLocalISO(info.event.start));
           }
+        },
+        windowResize: () => {
+          // Grade mensal com um chip por professor/dia fica ilegível em tela estreita —
+          // troca pra visão de lista automaticamente ao cruzar o breakpoint mobile.
+          const viewAtual = calendar.view.type;
+          if (ehMobile() && viewAtual !== 'listWeek') calendar.changeView('listWeek');
+          else if (!ehMobile() && viewAtual === 'listWeek') calendar.changeView('dayGridMonth');
         }
       });
       calendar.render();
@@ -757,6 +857,44 @@
     function formatarPeriodo(a) {
       const fmt = (iso) => { const [y, m, d] = iso.split('-'); return `${d}/${m}`; };
       return a.dataInicio === a.dataFim ? fmt(a.dataInicio) : `${fmt(a.dataInicio)} a ${fmt(a.dataFim)}`;
+    }
+
+    function abrirModalListaAusencias() {
+      const container = document.getElementById('container-lista-ausencias');
+      const lista = [...DB.listarAusencias()].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio));
+
+      container.innerHTML = lista.length
+        ? lista.map(a => {
+            const prof = DB.getProfessor(a.professorId);
+            const sub = a.substitutoId ? DB.getProfessor(a.substitutoId) : null;
+            return `
+              <div class="py-2.5 flex justify-between items-center">
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">${prof ? prof.nome : 'Professor removido'}</p>
+                  <p class="text-[10px] text-slate-500">${a.tipo} • ${a.turno} • ${formatarPeriodo(a)}</p>
+                  <p class="text-[10px] text-slate-400">${sub ? 'Substituto: ' + sub.nome : 'Sem substituto'}</p>
+                </div>
+                <div class="flex gap-1">
+                  <button onclick="fecharModal('modal-lista-ausencias'); abrirModalEditarAusencia('${a.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
+                  <button onclick="excluirAusenciaDaLista('${a.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+                </div>
+              </div>`;
+          }).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhuma ausência registrada.</p>`;
+
+      document.getElementById('modal-lista-ausencias').classList.remove('hidden');
+    }
+
+    async function excluirAusenciaDaLista(id) {
+      if (!confirm('Excluir este registro de ausência?')) return;
+      try {
+        await DB.excluirAusencia(id);
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      abrirModalListaAusencias();
     }
 
     function abrirModalPendencias() {
@@ -956,24 +1094,27 @@
       while (cursor < fimISOExclusivo) {
         const diaSemana = new Date(cursor + 'T00:00:00').getDay();
         const feriado = DB.getFeriado(cursor);
+        const { livres, emAula, ausentes } = DB.statusDoDia(cursor);
 
-        if (diaSemana !== 0 && diaSemana !== 6 && !feriado) {
-          const { livres, emAula, ausentes } = DB.statusDoDia(cursor);
-
-          ausentes.forEach(a => {
-            calendar.addEvent({
-              id: `chip-ausente-${a.ausenciaId}-${cursor}`,
-              title: `🔴 ${a.prof.nome.split(' ')[0]}`,
-              start: cursor,
-              allDay: true,
-              editable: false,
-              backgroundColor: '#fecaca',
-              textColor: '#7f1d1d',
-              borderColor: 'transparent',
-              extendedProps: { tipoChip: 'ausente', ausenciaId: a.ausenciaId }
-            });
+        // Ausência sempre aparece, mesmo em fim de semana/feriado — sem isso não
+        // dá pra clicar no chip e editar/cancelar uma ausência registrada nesses dias.
+        ausentes.forEach(a => {
+          calendar.addEvent({
+            id: `chip-ausente-${a.ausenciaId}-${cursor}`,
+            title: `🔴 ${a.prof.nome.split(' ')[0]}`,
+            start: cursor,
+            allDay: true,
+            editable: false,
+            backgroundColor: '#fecaca',
+            textColor: '#7f1d1d',
+            borderColor: 'transparent',
+            extendedProps: { tipoChip: 'ausente', ausenciaId: a.ausenciaId }
           });
+        });
 
+        // Aula/livre só faz sentido em dia letivo comum — evita poluir fim de
+        // semana/feriado com chip verde de "livre" pra todo mundo.
+        if (diaSemana !== 0 && diaSemana !== 6 && !feriado) {
           emAula.forEach((e, idx) => {
             calendar.addEvent({
               id: `chip-aula-${e.prof.id}-${cursor}-${idx}`,
@@ -1275,6 +1416,98 @@
       atualizarPainelStatus(dataSelecionadaAtual);
       atualizarBadgeTurmasOrfas();
       fecharModal('modal-turma');
+    }
+
+    /* ---------------- PRODUTIVIDADE ---------------- */
+
+    function primeiroDiaMes(date = new Date()) {
+      return hojeLocalISO(new Date(date.getFullYear(), date.getMonth(), 1));
+    }
+
+    function ultimoDiaMes(date = new Date()) {
+      return hojeLocalISO(new Date(date.getFullYear(), date.getMonth() + 1, 0));
+    }
+
+    function definirPeriodoRapido(tipo) {
+      const hoje = new Date();
+      let inicio, fim;
+      if (tipo === 'mesAtual') {
+        inicio = primeiroDiaMes(hoje);
+        fim = ultimoDiaMes(hoje);
+      } else if (tipo === 'mesPassado') {
+        const mesPassado = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+        inicio = primeiroDiaMes(mesPassado);
+        fim = ultimoDiaMes(mesPassado);
+      } else if (tipo === 'ultimos3') {
+        const tresMesesAtras = new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1);
+        inicio = primeiroDiaMes(tresMesesAtras);
+        fim = ultimoDiaMes(hoje);
+      }
+      document.getElementById('prod-inicio').value = inicio;
+      document.getElementById('prod-fim').value = fim;
+      calcularEExibirProdutividade();
+    }
+
+    function abrirModalProdutividade() {
+      const select = document.getElementById('prod-prof');
+      select.innerHTML = '<option value="">Todos os professores</option>';
+      DB.listarProfessores().forEach(p => select.add(new Option(p.nome, p.id)));
+
+      if (!document.getElementById('prod-inicio').value) {
+        document.getElementById('prod-inicio').value = primeiroDiaMes();
+        document.getElementById('prod-fim').value = ultimoDiaMes();
+      }
+
+      document.getElementById('modal-produtividade').classList.remove('hidden');
+      calcularEExibirProdutividade();
+    }
+
+    function barraProdutividade(r) {
+      return `
+        <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-slate-100">
+          <div style="width:${r.pctAula}%" class="bg-blue-400" title="Em aula: ${r.pctAula}%"></div>
+          <div style="width:${r.pctAusente}%" class="bg-rose-400" title="Ausente/Folga: ${r.pctAusente}%"></div>
+          <div style="width:${r.pctLivre}%" class="bg-emerald-400" title="Livre: ${r.pctLivre}%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+          <span><span class="inline-block w-2 h-2 rounded-full bg-blue-400 mr-1"></span>Em aula ${r.pctAula}%</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1"></span>Ausente ${r.pctAusente}%</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>Livre ${r.pctLivre}%</span>
+        </div>`;
+    }
+
+    function calcularEExibirProdutividade() {
+      const professorId = document.getElementById('prod-prof').value;
+      const dataInicio = document.getElementById('prod-inicio').value;
+      const dataFim = document.getElementById('prod-fim').value;
+      const container = document.getElementById('container-produtividade');
+
+      if (!dataInicio || !dataFim) { container.innerHTML = ''; return; }
+      if (dataFim < dataInicio) {
+        container.innerHTML = '<p class="text-xs text-rose-600 text-center py-4">Data final não pode ser antes da inicial.</p>';
+        return;
+      }
+
+      const professores = professorId
+        ? [DB.getProfessor(professorId)].filter(Boolean)
+        : DB.listarProfessores();
+
+      if (!professores.length) {
+        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Nenhum professor cadastrado.</p>';
+        return;
+      }
+
+      container.innerHTML = professores.map(p => {
+        const r = DB.calcularProdutividade(p.id, dataInicio, dataFim);
+        return `
+          <div class="bg-slate-50 p-3 rounded-xl">
+            <div class="flex justify-between items-center mb-1.5">
+              <p class="text-xs font-semibold text-slate-800">${p.nome}</p>
+              <p class="text-[10px] text-slate-400">${r.diasLetivos} dia(s) letivo(s) no período</p>
+            </div>
+            ${r.diasLetivos ? barraProdutividade(r) : '<p class="text-[11px] text-slate-400">Sem dias letivos nesse período (só fim de semana/feriado?).</p>'}
+          </div>`;
+      }).join('');
     }
 
     /* ---------------- AUSÊNCIAS / MODAIS GERAIS ---------------- */
