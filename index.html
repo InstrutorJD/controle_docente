@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escala Docente - Gestão Completa</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fc { font-size: 0.85rem; border: none !important; }
+    .fc-theme-standard td, .fc-theme-standard th { border-color: #f1f5f9 !important; }
+    .fc-toolbar-title { font-size: 1.1rem !important; font-weight: 600; color: #0f172a; }
+    .fc-button-primary { background-color: #0f172a !important; border: none !important; border-radius: 0.5rem !important; font-size: 0.8rem !important; }
+    .fc-event { border-radius: 6px !important; padding: 3px 6px !important; font-weight: 500 !important; cursor: pointer; border: none !important; }
+    .fc-daygrid-day.fc-day-today { background-color: #f8fafc !important; }
+    .dia-chip { user-select: none; }
+    .dia-chip.ativo { background-color: #0f172a !important; color: white !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased p-4 md:p-8">
+
+  <!-- OVERLAY DE CARREGAMENTO -->
+  <div id="overlay-carregando" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-[100] flex items-center justify-center">
+    <p class="text-sm text-slate-500 font-medium">Conectando ao Supabase...</p>
+  </div>
+
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- HEADER -->
+    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900">Escala de Corpo Docente</h1>
+        <p class="text-xs text-slate-500">Clique em qualquer dia para inspecionar a disponibilidade do quadro.</p>
+        <p id="indicador-conexao" class="text-[11px] font-medium mt-0.5"></p>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <button id="badge-pendencias" onclick="abrirModalPendencias()" class="hidden bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
+          ⚠️ <span id="badge-pendencias-count">0</span> pendência(s)
+        </button>
+        <button id="badge-turmas-orfas" onclick="abrirModalTurmasOrfas()" class="hidden bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
+          ⚠️ <span id="badge-turmas-orfas-count">0</span> turma(s) sem professor
+        </button>
+        <button onclick="abrirModalListaProfessores()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+          ⚙️ Professores
+        </button>
+        <button onclick="abrirModalListaTurmas()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+          ⚙️ Turmas
+        </button>
+        <button onclick="abrirModal('ausencia')" class="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs transition shadow-sm">
+          + Registrar Ausência
+        </button>
+      </div>
+    </header>
+
+    <!-- PAINEL DE STATUS -->
+    <section class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Status em Tempo Real</span>
+        <span id="label-data-selecionada" class="text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-md">
+          Carregando...
+        </span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1" id="painel-status"></div>
+    </section>
+
+    <!-- CALENDÁRIO -->
+    <main class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+      <div id="calendar" class="min-h-[550px]"></div>
+    </main>
+
+  </div>
+
+  <!-- MODAL: PROFESSOR / AUSÊNCIA -->
+  <div id="modal" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 id="modal-titulo" class="text-sm font-bold text-slate-900"></h3>
+        <button onclick="fecharModal('modal')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+
+      <!-- Form Professor -->
+      <form id="form-prof" class="space-y-3 hidden">
+        <input type="hidden" id="prof-edit-id" value="">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Nome do Professor</label>
+          <input type="text" id="prof-nome" placeholder="Nome completo" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Disciplina</label>
+          <input type="text" id="prof-disc" placeholder="Ex: Matemática" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Tipo de Vínculo</label>
+          <select id="prof-tipo" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="Efetivo">Efetivo</option>
+            <option value="Substituto">Substituto</option>
+          </select>
+        </div>
+        <button type="button" onclick="salvarProfessor()" class="w-full bg-slate-900 text-white text-xs font-medium py-2.5 rounded-lg">Salvar Professor</button>
+      </form>
+
+      <!-- Form Ausência -->
+      <form id="form-ausencia" class="space-y-3 hidden">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
+          <select id="aus-prof" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Início</label>
+            <input type="date" id="aus-inicio" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Fim</label>
+            <input type="date" id="aus-fim" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Motivo</label>
+            <select id="aus-tipo" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+              <option value="Viagem/Curso">Curso/Viagem</option>
+              <option value="Folga">Folga</option>
+              <option value="Atestado">Atestado</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Turno</label>
+            <select id="aus-turno" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+              <option value="Dia todo">Dia todo</option>
+              <option value="Manhã">Manhã</option>
+              <option value="Tarde">Tarde</option>
+              <option value="Noite">Noite</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Substituto (Opcional)</label>
+          <select id="aus-sub" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="">Sem substituto (Pendente)</option>
+          </select>
+        </div>
+        <button type="button" onclick="salvarAusencia()" class="w-full bg-slate-900 text-white text-xs font-medium py-2.5 rounded-lg">Confirmar Registro</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LISTA PROFESSORES -->
+  <div id="modal-lista" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Gerenciar Professores</h3>
+          <p class="text-[11px] text-slate-500">Edite dados ou remova integrantes da equipe.</p>
+        </div>
+        <button onclick="fecharModal('modal-lista')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <div id="container-lista-professores" class="max-h-60 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
+      <div class="pt-2">
+        <button onclick="fecharModal('modal-lista'); abrirModalNovoProf();" class="w-full border border-dashed border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-medium py-2 rounded-lg transition">
+          + Cadastrar Novo Professor
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TURMA (CRIAR/EDITAR) -->
+  <div id="modal-turma" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 id="modal-turma-titulo" class="text-sm font-bold text-slate-900">Nova Turma</h3>
+        <button onclick="fecharModal('modal-turma')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <form id="form-turma" class="space-y-3">
+        <input type="hidden" id="turma-edit-id" value="">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Nome da Turma</label>
+          <input type="text" id="turma-nome" placeholder="Ex: Desenvolvimento de Sistemas 2A" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Turno</label>
+            <select id="turma-turno" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="Manhã">Manhã</option>
+              <option value="Tarde">Tarde</option>
+              <option value="Noite">Noite</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Sala</label>
+            <input type="text" id="turma-sala" placeholder="Opcional" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Professor Responsável</label>
+          <select id="turma-prof" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Início das aulas</label>
+            <input type="date" id="turma-inicio" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 font-medium block mb-1">Fim das aulas</label>
+            <input type="date" id="turma-fim" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-2">Dias de Aula</label>
+          <div id="turma-dias" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <button type="button" onclick="salvarTurma()" class="w-full bg-slate-900 text-white text-xs font-medium py-2.5 rounded-lg">Salvar Turma</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LISTA TURMAS -->
+  <div id="modal-lista-turmas" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Gerenciar Turmas</h3>
+          <p class="text-[11px] text-slate-500">Edite dados ou remova turmas cadastradas.</p>
+        </div>
+        <button onclick="fecharModal('modal-lista-turmas')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <div id="container-lista-turmas" class="max-h-60 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
+      <div class="pt-2">
+        <button onclick="fecharModal('modal-lista-turmas'); abrirModalNovaTurma();" class="w-full border border-dashed border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-medium py-2 rounded-lg transition">
+          + Cadastrar Nova Turma
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TURMAS ÓRFÃS (SEM PROFESSOR) -->
+  <div id="modal-turmas-orfas" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Turmas sem Professor</h3>
+          <p class="text-[11px] text-slate-500">Turmas cadastradas sem professor responsável vinculado.</p>
+        </div>
+        <button onclick="fecharModal('modal-turmas-orfas')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <div id="container-turmas-orfas" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PENDÊNCIAS (AUSÊNCIAS SEM SUBSTITUTO) -->
+  <div id="modal-pendencias" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Pendências de Substituição</h3>
+          <p class="text-[11px] text-slate-500">Ausências registradas sem substituto definido.</p>
+        </div>
+        <button onclick="fecharModal('modal-pendencias')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <div id="container-pendencias" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR AUSÊNCIA -->
+  <div id="modal-editar-ausencia" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Editar Ausência</h3>
+          <p id="edit-aus-prof-nome" class="text-[11px] text-slate-500"></p>
+        </div>
+        <button onclick="fecharModal('modal-editar-ausencia')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+      </div>
+      <input type="hidden" id="edit-aus-id" value="">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Início</label>
+          <input type="date" id="edit-aus-inicio" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Fim</label>
+          <input type="date" id="edit-aus-fim" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Motivo</label>
+          <select id="edit-aus-tipo" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+            <option value="Viagem/Curso">Curso/Viagem</option>
+            <option value="Folga">Folga</option>
+            <option value="Atestado">Atestado</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Turno</label>
+          <select id="edit-aus-turno" class="bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900 w-full">
+            <option value="Dia todo">Dia todo</option>
+            <option value="Manhã">Manhã</option>
+            <option value="Tarde">Tarde</option>
+            <option value="Noite">Noite</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-[11px] text-slate-500 font-medium block mb-1">Substituto</label>
+        <select id="edit-aus-sub" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+          <option value="">Sem substituto (Pendente)</option>
+        </select>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button onclick="excluirAusenciaEdicao()" class="flex-1 border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium py-2.5 rounded-lg transition">Excluir</button>
+        <button onclick="salvarEdicaoAusencia()" class="flex-1 bg-slate-900 text-white text-xs font-medium py-2.5 rounded-lg">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       CAMADA DE DADOS
+       Hoje: arrays em memória. Depois: trocar cada função aqui por uma query
+       SQLite (sql.js), mantendo a MESMA ASSINATURA.
+
+       ATUALIZADO: agora roda contra Supabase (Postgres hospedado) — ver
+       schema-supabase.sql e o bloco "PERSISTÊNCIA: Supabase" mais abaixo.
+
+       Schema alvo (SQLite):
+         professores(id INTEGER PK, nome TEXT, disciplina TEXT, tipo TEXT)
+         turmas(id INTEGER PK, nome TEXT, turno TEXT, sala TEXT,
+                professor_id INTEGER FK, dias_semana TEXT)  -- ex: "1,3,5"
+         ausencias(id INTEGER PK, professor_id INTEGER FK,
+                    data_inicio TEXT, data_fim TEXT, turno TEXT,
+                    tipo TEXT, substituto_id INTEGER FK NULL)
+       ========================================================================== */
+
+    const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const TURNOS_TURMA = ['Manhã', 'Tarde', 'Noite'];
+
+    // Populado a partir do Supabase em recarregarStateDoBanco() — não editar direto.
+    const state = { professores: [], turmas: [], ausencias: [] };
+
+    /* ---------------- PERSISTÊNCIA: Supabase (Postgres hospedado) ----------------
+       Preencha com as credenciais do seu projeto (Project Settings > API no Supabase).
+       A anon key é pública por natureza — a proteção de verdade vem das policies
+       de RLS lá no banco, não do segredo dessa chave. */
+
+    const SUPABASE_URL = 'https://milwwjmkddnladfjncsv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbHd3am1rZGRubGFkZmpuY3N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MTI5NzUsImV4cCI6MjEwMTA4ODk3NX0.LnMsv-pS6uPC5U4-6-dsGP3d6WIFBRxIaxe9_NXeunw';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function atualizarIndicadorConexao(status, mensagem) {
+      const el = document.getElementById('indicador-conexao');
+      const cores = { ok: 'text-emerald-600', erro: 'text-rose-600', carregando: 'text-slate-400' };
+      el.textContent = mensagem;
+      el.className = 'text-[11px] font-medium mt-0.5 ' + (cores[status] || cores.carregando);
+    }
+
+    async function recarregarStateDoBanco() {
+      const [profRes, turmaRes, ausRes] = await Promise.all([
+        supabaseClient.from('professores').select('*').order('nome'),
+        supabaseClient.from('turmas').select('*').order('nome'),
+        supabaseClient.from('ausencias').select('*').order('data_inicio')
+      ]);
+
+      if (profRes.error) throw profRes.error;
+      if (turmaRes.error) throw turmaRes.error;
+      if (ausRes.error) throw ausRes.error;
+
+      state.professores = profRes.data.map(r => ({
+        id: String(r.id), nome: r.nome, disc: r.disciplina || '', tipo: r.tipo
+      }));
+
+      state.turmas = turmaRes.data.map(r => ({
+        id: String(r.id), nome: r.nome, turno: r.turno, sala: r.sala || '',
+        professorId: r.professor_id ? String(r.professor_id) : '',
+        dias: r.dias_semana ? r.dias_semana.split(',').map(Number) : [],
+        dataInicio: r.data_inicio, dataFim: r.data_fim
+      }));
+
+      state.ausencias = ausRes.data.map(r => ({
+        id: String(r.id), professorId: String(r.professor_id),
+        dataInicio: r.data_inicio, dataFim: r.data_fim, turno: r.turno, tipo: r.tipo,
+        substitutoId: r.substituto_id ? String(r.substituto_id) : null
+      }));
+    }
+
+    async function inicializarBanco() {
+      atualizarIndicadorConexao('carregando', '🔄 Conectando ao Supabase...');
+      await recarregarStateDoBanco();
+      atualizarIndicadorConexao('ok', '🟢 Conectado ao Supabase — tudo sincronizado em tempo real');
+    }
+
+    /* ---------------- HELPERS DE DATA (fuso local, nunca UTC) ---------------- */
+
+    function hojeLocalISO(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDiasISO(dataISO, dias) {
+      const d = new Date(dataISO + 'T00:00:00');
+      d.setDate(d.getDate() + dias);
+      return hojeLocalISO(d);
+    }
+
+    function intervalosSeSobrepoe(iniA, fimA, iniB, fimB) {
+      return iniA <= fimB && iniB <= fimA;
+    }
+
+    function turnosConflitam(t1, t2) {
+      return t1 === 'Dia todo' || t2 === 'Dia todo' || t1 === t2;
+    }
+
+    // turma só conta se o dia da semana bater E a data estiver dentro do período de aulas da turma
+    function turmaAtivaEm(turma, dataISO, diaSemana) {
+      return turma.dias.includes(diaSemana) &&
+        (!turma.dataInicio || turma.dataInicio <= dataISO) &&
+        (!turma.dataFim || dataISO <= turma.dataFim);
+    }
+
+    /* ---------------- FERIADOS NACIONAIS (BR) ---------------- */
+
+    function calcularPascoa(ano) {
+      // Algoritmo de Meeus/Jones/Butcher
+      const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
+      const d = Math.floor(b / 4), e = b % 4;
+      const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4), k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const mes = Math.floor((h + l - 7 * m + 114) / 31);
+      const dia = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(ano, mes - 1, dia);
+    }
+
+    function gerarFeriados(ano) {
+      const pascoa = calcularPascoa(ano);
+      const iso = (d) => hojeLocalISO(d);
+      const menosDias = (dias) => { const d = new Date(pascoa); d.setDate(d.getDate() - dias); return iso(d); };
+      const maisDias = (dias) => { const d = new Date(pascoa); d.setDate(d.getDate() + dias); return iso(d); };
+      return [
+        { data: `${ano}-01-01`, nome: 'Confraternização Universal' },
+        { data: menosDias(47), nome: 'Carnaval (segunda)' },
+        { data: menosDias(46), nome: 'Carnaval (terça)' },
+        { data: menosDias(2), nome: 'Sexta-feira Santa' },
+        { data: `${ano}-04-21`, nome: 'Tiradentes' },
+        { data: `${ano}-05-01`, nome: 'Dia do Trabalho' },
+        { data: maisDias(60), nome: 'Corpus Christi' },
+        { data: `${ano}-09-07`, nome: 'Independência do Brasil' },
+        { data: `${ano}-10-12`, nome: 'Nossa Senhora Aparecida' },
+        { data: `${ano}-11-02`, nome: 'Finados' },
+        { data: `${ano}-11-15`, nome: 'Proclamação da República' },
+        { data: `${ano}-11-20`, nome: 'Consciência Negra' },
+        { data: `${ano}-12-25`, nome: 'Natal' }
+      ];
+    }
+
+    const feriadosCache = new Map();
+    function feriadosDoAno(ano) {
+      if (!feriadosCache.has(ano)) feriadosCache.set(ano, gerarFeriados(ano));
+      return feriadosCache.get(ano);
+    }
+
+    const DB = {
+      // Professores
+      listarProfessores: () => state.professores,
+      getProfessor: (id) => state.professores.find(p => p.id === id),
+      salvarProfessor: async (dados) => {
+        let erro;
+        if (dados.id) {
+          ({ error: erro } = await supabaseClient.from('professores')
+            .update({ nome: dados.nome, disciplina: dados.disc || null, tipo: dados.tipo })
+            .eq('id', dados.id));
+        } else {
+          ({ error: erro } = await supabaseClient.from('professores')
+            .insert({ nome: dados.nome, disciplina: dados.disc || null, tipo: dados.tipo }));
+        }
+        if (erro) { alert('Erro ao salvar professor: ' + erro.message); throw erro; }
+        await recarregarStateDoBanco();
+      },
+      excluirProfessor: async (id) => {
+        // FKs do schema já cuidam da cascata: turma vira órfã, ausência do
+        // ausente é removida, referência de substituto vira NULL.
+        const { error } = await supabaseClient.from('professores').delete().eq('id', id);
+        if (error) { alert('Erro ao excluir professor: ' + error.message); throw error; }
+        await recarregarStateDoBanco();
+      },
+
+      // Turmas
+      listarTurmas: () => state.turmas,
+      getTurma: (id) => state.turmas.find(t => t.id === id),
+      salvarTurma: async (dados) => {
+        let erro;
+        if (dados.id) {
+          const atualLocal = DB.getTurma(dados.id) || {};
+          const corpo = {
+            nome: dados.nome !== undefined ? dados.nome : atualLocal.nome,
+            turno: dados.turno !== undefined ? dados.turno : atualLocal.turno,
+            sala: dados.sala !== undefined ? dados.sala : atualLocal.sala,
+            professor_id: (dados.professorId !== undefined ? dados.professorId : atualLocal.professorId) || null,
+            dias_semana: (dados.dias !== undefined ? dados.dias : atualLocal.dias).join(','),
+            data_inicio: dados.dataInicio !== undefined ? dados.dataInicio : atualLocal.dataInicio,
+            data_fim: dados.dataFim !== undefined ? dados.dataFim : atualLocal.dataFim
+          };
+          ({ error: erro } = await supabaseClient.from('turmas').update(corpo).eq('id', dados.id));
+        } else {
+          ({ error: erro } = await supabaseClient.from('turmas').insert({
+            nome: dados.nome, turno: dados.turno, sala: dados.sala,
+            professor_id: dados.professorId || null, dias_semana: dados.dias.join(','),
+            data_inicio: dados.dataInicio, data_fim: dados.dataFim
+          }));
+        }
+        if (erro) { alert('Erro ao salvar turma: ' + erro.message); throw erro; }
+        await recarregarStateDoBanco();
+      },
+      excluirTurma: async (id) => {
+        const { error } = await supabaseClient.from('turmas').delete().eq('id', id);
+        if (error) { alert('Erro ao excluir turma: ' + error.message); throw error; }
+        await recarregarStateDoBanco();
+      },
+
+      // Ausências
+      listarAusencias: () => state.ausencias,
+      getAusencia: (id) => state.ausencias.find(a => a.id === id),
+      salvarAusencia: async (dados) => {
+        const { error } = await supabaseClient.from('ausencias').insert({
+          professor_id: dados.professorId, data_inicio: dados.dataInicio, data_fim: dados.dataFim,
+          turno: dados.turno, tipo: dados.tipo, substituto_id: dados.substitutoId || null
+        });
+        if (error) { alert('Erro ao registrar ausência: ' + error.message); throw error; }
+        await recarregarStateDoBanco();
+      },
+      atualizarAusencia: async (id, dados) => {
+        const atualLocal = DB.getAusencia(id) || {};
+        const corpo = {
+          data_inicio: dados.dataInicio !== undefined ? dados.dataInicio : atualLocal.dataInicio,
+          data_fim: dados.dataFim !== undefined ? dados.dataFim : atualLocal.dataFim,
+          turno: dados.turno !== undefined ? dados.turno : atualLocal.turno,
+          tipo: dados.tipo !== undefined ? dados.tipo : atualLocal.tipo,
+          substituto_id: (dados.substitutoId !== undefined ? dados.substitutoId : atualLocal.substitutoId) || null
+        };
+        const { error } = await supabaseClient.from('ausencias').update(corpo).eq('id', id);
+        if (error) { alert('Erro ao atualizar ausência: ' + error.message); throw error; }
+        await recarregarStateDoBanco();
+      },
+      excluirAusencia: async (id) => {
+        const { error } = await supabaseClient.from('ausencias').delete().eq('id', id);
+        if (error) { alert('Erro ao excluir ausência: ' + error.message); throw error; }
+        await recarregarStateDoBanco();
+      },
+
+      // true se já existe ausência do mesmo professor com período/turno sobrepostos
+      existeConflitoAusencia: (professorId, dataInicio, dataFim, turno, ignorarId = null) => {
+        return state.ausencias.some(a =>
+          a.professorId === professorId &&
+          a.id !== ignorarId &&
+          intervalosSeSobrepoe(a.dataInicio, a.dataFim, dataInicio, dataFim) &&
+          turnosConflitam(a.turno, turno)
+        );
+      },
+
+      getFeriado: (dataISO) => {
+        const ano = parseInt(dataISO.split('-')[0]);
+        const f = feriadosDoAno(ano).find(f => f.data === dataISO);
+        return f ? f.nome : null;
+      },
+
+      // true se essa ausência realmente derruba alguma turma do professor em algum dia do período
+      // (se o professor estava livre naquele(s) dia(s), a ausência não precisa de substituto)
+      ausenciaAfetaTurma: (ausencia) => {
+        const turnosAusencia = ausencia.turno === 'Dia todo' ? TURNOS_TURMA : [ausencia.turno];
+        let cursor = ausencia.dataInicio;
+        while (cursor <= ausencia.dataFim) {
+          const diaSemana = new Date(cursor + 'T00:00:00').getDay();
+          const temTurma = state.turmas.some(t =>
+            t.professorId === ausencia.professorId &&
+            turmaAtivaEm(t, cursor, diaSemana) &&
+            turnosAusencia.includes(t.turno)
+          );
+          if (temTurma) return true;
+          cursor = addDiasISO(cursor, 1);
+        }
+        return false;
+      },
+
+      // retorna o motivo do conflito (string) se o substituto não estiver disponível, ou null se estiver livre
+      motivoConflitoSubstituto: (substitutoId, dataInicio, dataFim, turno, ignorarAusenciaId = null) => {
+        const turnosNovo = turno === 'Dia todo' ? TURNOS_TURMA : [turno];
+        let cursor = dataInicio;
+        while (cursor <= dataFim) {
+          const diaSemana = new Date(cursor + 'T00:00:00').getDay();
+
+          const ausenciaPropria = state.ausencias.find(a =>
+            a.professorId === substitutoId && a.id !== ignorarAusenciaId &&
+            a.dataInicio <= cursor && cursor <= a.dataFim && turnosConflitam(a.turno, turno));
+          if (ausenciaPropria) {
+            const nome = DB.getProfessor(substitutoId)?.nome || 'Esse professor';
+            return `${nome} está ausente (${ausenciaPropria.tipo}) em ${cursor.split('-').reverse().join('/')}.`;
+          }
+
+          const outraCobertura = state.ausencias.find(a =>
+            a.substitutoId === substitutoId && a.id !== ignorarAusenciaId &&
+            a.dataInicio <= cursor && cursor <= a.dataFim && turnosConflitam(a.turno, turno));
+          if (outraCobertura) {
+            const outroAusente = DB.getProfessor(outraCobertura.professorId);
+            return `Já está substituindo ${outroAusente ? outroAusente.nome : 'outro professor'} em ${cursor.split('-').reverse().join('/')}.`;
+          }
+
+          const turmaPropria = state.turmas.find(t =>
+            t.professorId === substitutoId && turmaAtivaEm(t, cursor, diaSemana) && turnosNovo.includes(t.turno));
+          if (turmaPropria) {
+            return `Já tem aula própria (${turmaPropria.nome}, ${turmaPropria.turno}) nesse dia/turno.`;
+          }
+
+          cursor = addDiasISO(cursor, 1);
+        }
+        return null;
+      },
+
+      // Consulta principal usada pelo painel de status
+      statusDoDia: (dataISO) => {
+        const feriado = DB.getFeriado(dataISO);
+        const diaSemana = new Date(dataISO + 'T00:00:00').getDay();
+        const ausenciasHoje = state.ausencias.filter(a => a.dataInicio <= dataISO && dataISO <= a.dataFim);
+
+        const livres = [], emAula = [], ausentes = [];
+
+        // 1) Ausências e turmas próprias (turmas não contam em feriado — não há aula)
+        state.professores.forEach(prof => {
+          const ausenciasProf = ausenciasHoje.filter(a => a.professorId === prof.id);
+          const turmasProf = feriado ? [] : state.turmas.filter(t => t.professorId === prof.id && turmaAtivaEm(t, dataISO, diaSemana));
+
+          const turnosAusentes = new Set();
+          ausenciasProf.forEach(a => {
+            if (a.turno === 'Dia todo') TURNOS_TURMA.forEach(t => turnosAusentes.add(t));
+            else turnosAusentes.add(a.turno);
+          });
+
+          ausenciasProf.forEach(a => {
+            const sub = a.substitutoId ? DB.getProfessor(a.substitutoId) : null;
+            const turnosDessaAusencia = a.turno === 'Dia todo' ? TURNOS_TURMA : [a.turno];
+            const afetaTurma = turmasProf.some(t => turnosDessaAusencia.includes(t.turno));
+            ausentes.push({ prof, motivo: a.tipo, turno: a.turno, substituto: sub ? sub.nome : null, ausenciaId: a.id, afetaTurma });
+          });
+
+          turmasProf
+            .filter(t => !turnosAusentes.has(t.turno))
+            .forEach(t => emAula.push({ prof, turma: `${t.nome} (${t.turno})` }));
+        });
+
+        // 2) Substituições: quem está cobrindo alguém hoje (não se aplica em feriado)
+        if (!feriado) {
+          ausenciasHoje.forEach(a => {
+            if (!a.substitutoId) return;
+            const sub = DB.getProfessor(a.substitutoId);
+            if (!sub) return;
+            const profAusente = DB.getProfessor(a.professorId);
+            const turmasCobertas = state.turmas.filter(t =>
+              t.professorId === a.professorId &&
+              turmaAtivaEm(t, dataISO, diaSemana) &&
+              (a.turno === 'Dia todo' || t.turno === a.turno)
+            );
+            if (turmasCobertas.length) {
+              turmasCobertas.forEach(t => emAula.push({
+                prof: sub,
+                turma: `substituindo ${profAusente ? profAusente.nome : '—'} - ${t.nome} (${t.turno})`
+              }));
+            } else {
+              emAula.push({ prof: sub, turma: `substituindo ${profAusente ? profAusente.nome : '—'} (${a.turno})` });
+            }
+          });
+        }
+
+        // 3) Livres: quem não apareceu em nenhuma lista acima
+        const idsComAtividade = new Set([...ausentes.map(a => a.prof.id), ...emAula.map(e => e.prof.id)]);
+        state.professores.forEach(prof => {
+          if (!idsComAtividade.has(prof.id)) livres.push({ prof });
+        });
+
+        return { livres, emAula, ausentes, feriado };
+      }
+    };
+
+    let calendar;
+    let dataSelecionadaAtual = hojeLocalISO();
+    let rangeVisivel = null; // { inicio, fimExclusivo } - atualizado a cada navegação do calendário
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await inicializarBanco();
+      } catch (erro) {
+        console.error(erro);
+        document.getElementById('overlay-carregando').innerHTML =
+          '<p class="text-sm text-rose-600 font-medium px-6 text-center">Não deu pra conectar ao Supabase. Confira SUPABASE_URL/SUPABASE_ANON_KEY no código e se as tabelas existem (rode schema-supabase.sql).<br><span class="text-xs text-slate-400">' + erro.message + '</span></p>';
+        return;
+      }
+
+      document.getElementById('aus-inicio').value = dataSelecionadaAtual;
+      document.getElementById('aus-fim').value = dataSelecionadaAtual;
+      document.getElementById('aus-prof').addEventListener('change', atualizarSelectSubstitutoPrincipal);
+      renderChipsDias();
+
+      calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+        initialView: 'dayGridMonth',
+        locale: 'pt-br',
+        headerToolbar: { left: 'title', right: 'prev,next today' },
+        selectable: true,
+        dayMaxEvents: 5,
+        dateClick: (info) => atualizarPainelStatus(info.dateStr),
+        datesSet: (info) => {
+          rangeVisivel = { inicio: hojeLocalISO(info.start), fimExclusivo: hojeLocalISO(info.end) };
+          atualizarCalendario();
+        },
+        eventClick: (info) => {
+          const props = info.event.extendedProps;
+          if (props.tipoChip === 'ausente' && props.ausenciaId) {
+            abrirModalEditarAusencia(props.ausenciaId);
+          } else {
+            atualizarPainelStatus(hojeLocalISO(info.event.start));
+          }
+        }
+      });
+      calendar.render();
+
+      renderOptionsProfessores();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      atualizarBadgeTurmasOrfas();
+
+      document.getElementById('overlay-carregando').classList.add('hidden');
+    });
+
+    /* ---------------- PENDÊNCIAS ---------------- */
+
+    function listarPendencias() {
+      const hoje = hojeLocalISO();
+      return DB.listarAusencias()
+        .filter(a => !a.substitutoId && a.dataFim >= hoje && DB.ausenciaAfetaTurma(a))
+        .sort((a, b) => a.dataInicio.localeCompare(b.dataInicio));
+    }
+
+    function atualizarBadgePendencias() {
+      const pendencias = listarPendencias();
+      const badge = document.getElementById('badge-pendencias');
+      document.getElementById('badge-pendencias-count').textContent = pendencias.length;
+      badge.classList.toggle('hidden', pendencias.length === 0);
+    }
+
+    function formatarPeriodo(a) {
+      const fmt = (iso) => { const [y, m, d] = iso.split('-'); return `${d}/${m}`; };
+      return a.dataInicio === a.dataFim ? fmt(a.dataInicio) : `${fmt(a.dataInicio)} a ${fmt(a.dataFim)}`;
+    }
+
+    function abrirModalPendencias() {
+      const pendencias = listarPendencias();
+      const container = document.getElementById('container-pendencias');
+
+      container.innerHTML = pendencias.length
+        ? pendencias.map(a => {
+            const prof = DB.getProfessor(a.professorId);
+            if (!prof) return '';
+            const opcoesProf = DB.listarProfessores()
+              .filter(p => p.id !== prof.id)
+              .map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+            return `
+              <div class="py-2.5 space-y-1.5">
+                <div class="flex justify-between items-center">
+                  <p class="text-xs font-semibold text-slate-800">${prof.nome} <span class="text-slate-400 font-normal">• ${formatarPeriodo(a)} • ${a.turno}</span></p>
+                  <span class="text-[10px] font-medium text-rose-600">${a.tipo}</span>
+                </div>
+                <div class="flex gap-1.5">
+                  <select id="pend-sub-${a.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
+                    <option value="">Escolher substituto...</option>
+                    ${opcoesProf}
+                  </select>
+                  <button onclick="atribuirSubstitutoPendencia('${a.id}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
+                </div>
+              </div>`;
+          }).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhuma pendência. Tudo coberto.</p>`;
+
+      document.getElementById('modal-pendencias').classList.remove('hidden');
+    }
+
+    async function atribuirSubstitutoPendencia(ausenciaId) {
+      const select = document.getElementById(`pend-sub-${ausenciaId}`);
+      const substitutoId = select.value;
+      if (!substitutoId) return alert('Escolha um substituto.');
+
+      const ausencia = DB.getAusencia(ausenciaId);
+      const motivo = DB.motivoConflitoSubstituto(substitutoId, ausencia.dataInicio, ausencia.dataFim, ausencia.turno, ausenciaId);
+      if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+
+      try {
+        await DB.atualizarAusencia(ausenciaId, { substitutoId });
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      abrirModalPendencias();
+    }
+
+    /* ---------------- TURMAS ÓRFÃS (sem professor) ---------------- */
+
+    function listarTurmasOrfas() {
+      return DB.listarTurmas().filter(t => !t.professorId);
+    }
+
+    function atualizarBadgeTurmasOrfas() {
+      const orfas = listarTurmasOrfas();
+      const badge = document.getElementById('badge-turmas-orfas');
+      document.getElementById('badge-turmas-orfas-count').textContent = orfas.length;
+      badge.classList.toggle('hidden', orfas.length === 0);
+    }
+
+    function abrirModalTurmasOrfas() {
+      const orfas = listarTurmasOrfas();
+      const container = document.getElementById('container-turmas-orfas');
+
+      container.innerHTML = orfas.length
+        ? orfas.map(t => {
+            const dias = t.dias.map(d => DIAS_SEMANA[d]).join(', ') || 'Sem dias definidos';
+            const opcoesProf = DB.listarProfessores().map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+            return `
+              <div class="py-2.5 space-y-1.5">
+                <p class="text-xs font-semibold text-slate-800">${t.nome} <span class="text-slate-400 font-normal">• ${t.turno} • ${dias}</span></p>
+                <div class="flex gap-1.5">
+                  <select id="orfa-prof-${t.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
+                    <option value="">Escolher professor...</option>
+                    ${opcoesProf}
+                  </select>
+                  <button onclick="atribuirProfessorTurmaOrfa('${t.id}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
+                </div>
+              </div>`;
+          }).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhuma turma sem professor.</p>`;
+
+      document.getElementById('modal-turmas-orfas').classList.remove('hidden');
+    }
+
+    async function atribuirProfessorTurmaOrfa(turmaId) {
+      const select = document.getElementById(`orfa-prof-${turmaId}`);
+      const professorId = select.value;
+      if (!professorId) return alert('Escolha um professor.');
+
+      try {
+        await DB.salvarTurma({ id: turmaId, professorId });
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgeTurmasOrfas();
+      abrirModalTurmasOrfas();
+    }
+
+    /* ---------------- EDIÇÃO DE AUSÊNCIA (via clique no calendário) ---------------- */
+
+    function abrirModalEditarAusencia(ausenciaId) {
+      const ausencia = DB.getAusencia(ausenciaId);
+      if (!ausencia) return;
+      const prof = DB.getProfessor(ausencia.professorId);
+
+      document.getElementById('edit-aus-id').value = ausencia.id;
+      document.getElementById('edit-aus-prof-nome').textContent = prof ? prof.nome : 'Professor removido';
+      document.getElementById('edit-aus-inicio').value = ausencia.dataInicio;
+      document.getElementById('edit-aus-fim').value = ausencia.dataFim;
+      document.getElementById('edit-aus-tipo').value = ausencia.tipo;
+      document.getElementById('edit-aus-turno').value = ausencia.turno;
+
+      const selectSub = document.getElementById('edit-aus-sub');
+      selectSub.innerHTML = '<option value="">Sem substituto (Pendente)</option>';
+      DB.listarProfessores()
+        .filter(p => !prof || p.id !== prof.id)
+        .forEach(p => selectSub.add(new Option(p.nome, p.id)));
+      selectSub.value = ausencia.substitutoId || '';
+
+      document.getElementById('modal-editar-ausencia').classList.remove('hidden');
+    }
+
+    async function salvarEdicaoAusencia() {
+      const id = document.getElementById('edit-aus-id').value;
+      const dataInicio = document.getElementById('edit-aus-inicio').value;
+      const dataFim = document.getElementById('edit-aus-fim').value || dataInicio;
+      const tipo = document.getElementById('edit-aus-tipo').value;
+      const turno = document.getElementById('edit-aus-turno').value;
+      const substitutoId = document.getElementById('edit-aus-sub').value || null;
+
+      if (!dataInicio) return alert('Selecione a data de início.');
+      if (dataFim < dataInicio) return alert('A data final não pode ser antes da inicial.');
+
+      const ausencia = DB.getAusencia(id);
+      if (DB.existeConflitoAusencia(ausencia.professorId, dataInicio, dataFim, turno, id)) {
+        return alert('Já existe uma ausência registrada pra esse professor nesse período/turno.');
+      }
+
+      if (substitutoId) {
+        const motivo = DB.motivoConflitoSubstituto(substitutoId, dataInicio, dataFim, turno, id);
+        if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+      }
+
+      try {
+        await DB.atualizarAusencia(id, { dataInicio, dataFim, tipo, turno, substitutoId });
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      fecharModal('modal-editar-ausencia');
+    }
+
+    async function excluirAusenciaEdicao() {
+      const id = document.getElementById('edit-aus-id').value;
+      if (!confirm('Excluir este registro de ausência?')) return;
+
+      try {
+        await DB.excluirAusencia(id);
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      fecharModal('modal-editar-ausencia');
+    }
+
+    function renderFeriadosNoCalendario() {
+      const anoAtual = new Date().getFullYear();
+      for (let ano = anoAtual - 1; ano <= anoAtual + 2; ano++) {
+        feriadosDoAno(ano).forEach(f => {
+          calendar.addEvent({
+            id: 'feriado-' + f.data,
+            title: '📅 ' + f.nome,
+            start: f.data,
+            allDay: true,
+            editable: false,
+            backgroundColor: '#e2e8f0',
+            textColor: '#334155',
+            borderColor: 'transparent'
+          });
+        });
+      }
+    }
+
+    // Gera um chip colorido por professor/dia no intervalo visível do calendário:
+    // azul = em aula (com turma), verde = livre, vermelho = ausente/folga
+    function renderStatusChips(inicioISO, fimISOExclusivo) {
+      let cursor = inicioISO;
+      while (cursor < fimISOExclusivo) {
+        const diaSemana = new Date(cursor + 'T00:00:00').getDay();
+        const feriado = DB.getFeriado(cursor);
+
+        if (diaSemana !== 0 && diaSemana !== 6 && !feriado) {
+          const { livres, emAula, ausentes } = DB.statusDoDia(cursor);
+
+          ausentes.forEach(a => {
+            calendar.addEvent({
+              id: `chip-ausente-${a.ausenciaId}-${cursor}`,
+              title: `🔴 ${a.prof.nome.split(' ')[0]}`,
+              start: cursor,
+              allDay: true,
+              editable: false,
+              backgroundColor: '#fecaca',
+              textColor: '#7f1d1d',
+              borderColor: 'transparent',
+              extendedProps: { tipoChip: 'ausente', ausenciaId: a.ausenciaId }
+            });
+          });
+
+          emAula.forEach((e, idx) => {
+            calendar.addEvent({
+              id: `chip-aula-${e.prof.id}-${cursor}-${idx}`,
+              title: `🔵 ${e.prof.nome.split(' ')[0]}`,
+              start: cursor,
+              allDay: true,
+              editable: false,
+              backgroundColor: '#bfdbfe',
+              textColor: '#1e3a8a',
+              borderColor: 'transparent',
+              extendedProps: { tipoChip: 'aula' }
+            });
+          });
+
+          livres.forEach(l => {
+            calendar.addEvent({
+              id: `chip-livre-${l.prof.id}-${cursor}`,
+              title: `🟢 ${l.prof.nome.split(' ')[0]}`,
+              start: cursor,
+              allDay: true,
+              editable: false,
+              backgroundColor: '#bbf7d0',
+              textColor: '#14532d',
+              borderColor: 'transparent',
+              extendedProps: { tipoChip: 'livre' }
+            });
+          });
+        }
+
+        cursor = addDiasISO(cursor, 1);
+      }
+    }
+
+    // Redesenha tudo no calendário (feriados + chips) pro intervalo atualmente visível
+    function atualizarCalendario() {
+      if (!calendar) return;
+      calendar.removeAllEvents();
+      renderFeriadosNoCalendario();
+      if (rangeVisivel) renderStatusChips(rangeVisivel.inicio, rangeVisivel.fimExclusivo);
+    }
+
+    function atualizarPainelStatus(dataISO) {
+      dataSelecionadaAtual = dataISO;
+      const [ano, mes, dia] = dataISO.split('-');
+      document.getElementById('label-data-selecionada').textContent = `Dia: ${dia}/${mes}/${ano}`;
+
+      const { livres, emAula, ausentes, feriado } = DB.statusDoDia(dataISO);
+
+      const bannerFeriado = feriado
+        ? `<div class="md:col-span-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg -mb-1">📅 Feriado Nacional: ${feriado} — não letivo, turmas não contabilizadas hoje.</div>`
+        : '';
+
+      const painel = document.getElementById('painel-status');
+      painel.innerHTML = `
+        ${bannerFeriado}
+        <div class="bg-emerald-50/60 border border-emerald-100 p-3 rounded-xl">
+          <div class="text-xs font-bold text-emerald-800 mb-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> LIVRES (${livres.length})
+          </div>
+          <p class="text-xs text-emerald-900 leading-relaxed font-medium">
+            ${livres.length ? livres.map(l => l.prof.nome).join(', ') : '<span class="text-slate-400">Ninguém livre</span>'}
+          </p>
+        </div>
+        <div class="bg-blue-50/60 border border-blue-100 p-3 rounded-xl">
+          <div class="text-xs font-bold text-blue-800 mb-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span> EM AULA (${emAula.length})
+          </div>
+          <p class="text-xs text-blue-900 leading-relaxed font-medium">
+            ${emAula.length ? emAula.map(e => `${e.prof.nome} (${e.turma})`).join(', ') : '<span class="text-slate-400">Sem aulas hoje</span>'}
+          </p>
+        </div>
+        <div class="bg-rose-50/60 border border-rose-100 p-3 rounded-xl">
+          <div class="text-xs font-bold text-rose-800 mb-1 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> AUSENTES / FOLGA (${ausentes.length})
+          </div>
+          <p class="text-xs text-rose-900 leading-relaxed font-medium space-x-1">
+            ${ausentes.length
+              ? ausentes.map(a => {
+                  if (a.substituto) return `<span>${a.prof.nome} (${a.motivo} • ${a.turno} → sub: ${a.substituto})</span>`;
+                  if (a.afetaTurma) return `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded">${a.prof.nome} (${a.motivo} • ${a.turno} • SEM SUBSTITUTO)</span>`;
+                  return `<span>${a.prof.nome} (${a.motivo} • ${a.turno} • sem aula, não precisa de substituto)</span>`;
+                }).join(' ')
+              : '<span class="text-slate-400">Nenhuma ausência</span>'}
+          </p>
+        </div>
+      `;
+    }
+
+    /* ---------------- PROFESSORES ---------------- */
+
+    function abrirModalListaProfessores() {
+      const container = document.getElementById('container-lista-professores');
+      const lista = DB.listarProfessores();
+      container.innerHTML = lista.length
+        ? lista.map(p => `
+          <div class="py-2.5 flex justify-between items-center">
+            <div>
+              <p class="text-xs font-semibold text-slate-800">${p.nome}</p>
+              <p class="text-[10px] text-slate-500">${p.disc || 'Sem disciplina'} • <span class="font-medium">${p.tipo}</span></p>
+            </div>
+            <div class="flex gap-1">
+              <button onclick="editarProfessor('${p.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
+              <button onclick="excluirProfessor('${p.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+            </div>
+          </div>`).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhum professor cadastrado.</p>`;
+      document.getElementById('modal-lista').classList.remove('hidden');
+    }
+
+    function editarProfessor(id) {
+      const prof = DB.getProfessor(id);
+      if (!prof) return;
+      fecharModal('modal-lista');
+      document.getElementById('prof-edit-id').value = prof.id;
+      document.getElementById('prof-nome').value = prof.nome;
+      document.getElementById('prof-disc').value = prof.disc || '';
+      document.getElementById('prof-tipo').value = prof.tipo;
+      abrirModal('prof', 'Editar Professor');
+    }
+
+    async function excluirProfessor(id) {
+      const prof = DB.getProfessor(id);
+      if (!prof) return;
+      const vinculado = state.turmas.some(t => t.professorId === id);
+      const aviso = vinculado
+        ? `"${prof.nome}" leciona turma(s) cadastradas. Excluir mesmo assim? As turmas ficarão sem professor.`
+        : `Tem certeza que deseja apagar o professor "${prof.nome}"?`;
+      if (confirm(aviso)) {
+        try {
+          await DB.excluirProfessor(id);
+        } catch (e) { return; }
+
+        atualizarCalendario();
+        renderOptionsProfessores();
+        atualizarPainelStatus(dataSelecionadaAtual);
+        atualizarBadgePendencias();
+        atualizarBadgeTurmasOrfas();
+        abrirModalListaProfessores();
+      }
+    }
+
+    function abrirModalNovoProf() {
+      document.getElementById('prof-edit-id').value = '';
+      document.getElementById('prof-nome').value = '';
+      document.getElementById('prof-disc').value = '';
+      document.getElementById('prof-tipo').value = 'Efetivo';
+      abrirModal('prof', 'Novo Professor');
+    }
+
+    async function salvarProfessor() {
+      const id = document.getElementById('prof-edit-id').value;
+      const nome = document.getElementById('prof-nome').value.trim();
+      const disc = document.getElementById('prof-disc').value.trim();
+      const tipo = document.getElementById('prof-tipo').value;
+      if (!nome) return alert('Informe o nome do professor.');
+
+      try {
+        await DB.salvarProfessor({ id: id || null, nome, disc, tipo });
+      } catch (e) { return; }
+
+      renderOptionsProfessores();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      fecharModal('modal');
+    }
+
+    // Reconstrói o select de substituto do form principal, excluindo o professor selecionado (corrige auto-substituição)
+    function atualizarSelectSubstitutoPrincipal() {
+      const profSelecionadoId = document.getElementById('aus-prof').value;
+      const selectSub = document.getElementById('aus-sub');
+      selectSub.innerHTML = '<option value="">Sem substituto (Pendente)</option>';
+      DB.listarProfessores()
+        .filter(p => p.id !== profSelecionadoId)
+        .forEach(p => selectSub.add(new Option(`${p.nome} (${p.tipo})`, p.id)));
+    }
+
+    function renderOptionsProfessores() {
+      const selectAus = document.getElementById('aus-prof');
+      const selectTurmaProf = document.getElementById('turma-prof');
+
+      selectAus.innerHTML = '';
+      selectTurmaProf.innerHTML = '<option value="">Sem professor definido</option>';
+
+      DB.listarProfessores().forEach(p => {
+        selectAus.add(new Option(p.nome, p.id));
+        selectTurmaProf.add(new Option(`${p.nome} - ${p.disc || 'Sem disciplina'}`, p.id));
+      });
+
+      atualizarSelectSubstitutoPrincipal();
+    }
+
+    /* ---------------- TURMAS ---------------- */
+
+    function renderChipsDias(selecionados = []) {
+      const container = document.getElementById('turma-dias');
+      container.innerHTML = DIAS_SEMANA.map((nome, i) => `
+        <button type="button" data-dia="${i}"
+          onclick="toggleDia(this)"
+          class="dia-chip ${selecionados.includes(i) ? 'ativo' : ''} px-2.5 py-1.5 rounded-md text-[11px] font-medium border border-slate-200 text-slate-600 hover:border-slate-400 transition">
+          ${nome}
+        </button>`).join('');
+    }
+
+    function toggleDia(btn) { btn.classList.toggle('ativo'); }
+
+    function diasSelecionados() {
+      return Array.from(document.querySelectorAll('#turma-dias .dia-chip.ativo')).map(b => parseInt(b.dataset.dia));
+    }
+
+    function abrirModalListaTurmas() {
+      const container = document.getElementById('container-lista-turmas');
+      const lista = DB.listarTurmas();
+      container.innerHTML = lista.length
+        ? lista.map(t => {
+            const prof = DB.getProfessor(t.professorId);
+            const dias = t.dias.map(d => DIAS_SEMANA[d]).join(', ') || 'Sem dias definidos';
+            const periodo = formatarPeriodo({ dataInicio: t.dataInicio, dataFim: t.dataFim });
+            return `
+              <div class="py-2.5 flex justify-between items-center">
+                <div>
+                  <p class="text-xs font-semibold text-slate-800">${t.nome}</p>
+                  <p class="text-[10px] text-slate-500">${t.turno} • ${prof ? prof.nome : 'Sem professor'} • ${dias}</p>
+                  <p class="text-[10px] text-slate-400">${periodo}</p>
+                </div>
+                <div class="flex gap-1">
+                  <button onclick="editarTurma('${t.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
+                  <button onclick="excluirTurma('${t.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+                </div>
+              </div>`;
+          }).join('')
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhuma turma cadastrada.</p>`;
+      document.getElementById('modal-lista-turmas').classList.remove('hidden');
+    }
+
+    function abrirModalNovaTurma() {
+      document.getElementById('turma-edit-id').value = '';
+      document.getElementById('turma-nome').value = '';
+      document.getElementById('turma-turno').value = 'Manhã';
+      document.getElementById('turma-sala').value = '';
+      document.getElementById('turma-prof').value = '';
+      document.getElementById('turma-inicio').value = dataSelecionadaAtual;
+      document.getElementById('turma-fim').value = '';
+      renderChipsDias();
+      document.getElementById('modal-turma-titulo').textContent = 'Nova Turma';
+      document.getElementById('modal-turma').classList.remove('hidden');
+    }
+
+    function editarTurma(id) {
+      const turma = DB.getTurma(id);
+      if (!turma) return;
+      fecharModal('modal-lista-turmas');
+      document.getElementById('turma-edit-id').value = turma.id;
+      document.getElementById('turma-nome').value = turma.nome;
+      document.getElementById('turma-turno').value = turma.turno;
+      document.getElementById('turma-sala').value = turma.sala || '';
+      document.getElementById('turma-prof').value = turma.professorId || '';
+      document.getElementById('turma-inicio').value = turma.dataInicio || '';
+      document.getElementById('turma-fim').value = turma.dataFim || '';
+      renderChipsDias(turma.dias);
+      document.getElementById('modal-turma-titulo').textContent = 'Editar Turma';
+      document.getElementById('modal-turma').classList.remove('hidden');
+    }
+
+    async function excluirTurma(id) {
+      const turma = DB.getTurma(id);
+      if (!turma) return;
+      if (confirm(`Tem certeza que deseja apagar a turma "${turma.nome}"?`)) {
+        try {
+          await DB.excluirTurma(id);
+        } catch (e) { return; }
+
+        atualizarCalendario();
+        atualizarPainelStatus(dataSelecionadaAtual);
+        atualizarBadgeTurmasOrfas();
+        abrirModalListaTurmas();
+      }
+    }
+
+    async function salvarTurma() {
+      const id = document.getElementById('turma-edit-id').value;
+      const nome = document.getElementById('turma-nome').value.trim();
+      const turno = document.getElementById('turma-turno').value;
+      const sala = document.getElementById('turma-sala').value.trim();
+      const professorId = document.getElementById('turma-prof').value;
+      const dataInicio = document.getElementById('turma-inicio').value;
+      const dataFim = document.getElementById('turma-fim').value;
+      const dias = diasSelecionados();
+
+      if (!nome) return alert('Informe o nome da turma.');
+      if (!dias.length) return alert('Selecione ao menos um dia de aula.');
+      if (!dataInicio) return alert('Informe a data de início das aulas.');
+      if (!dataFim) return alert('Informe a data de fim das aulas.');
+      if (dataFim < dataInicio) return alert('A data de fim não pode ser antes da data de início.');
+
+      try {
+        await DB.salvarTurma({ id: id || null, nome, turno, sala, professorId, dias, dataInicio, dataFim });
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgeTurmasOrfas();
+      fecharModal('modal-turma');
+    }
+
+    /* ---------------- AUSÊNCIAS / MODAIS GERAIS ---------------- */
+
+    function abrirModal(tipo, titulo) {
+      document.getElementById('modal').classList.remove('hidden');
+      document.getElementById('form-prof').classList.toggle('hidden', tipo !== 'prof');
+      document.getElementById('form-ausencia').classList.toggle('hidden', tipo !== 'ausencia');
+      document.getElementById('modal-titulo').textContent = titulo || (tipo === 'prof' ? 'Novo Professor' : 'Registrar Ausência');
+      if (tipo === 'ausencia') {
+        document.getElementById('aus-inicio').value = dataSelecionadaAtual;
+        document.getElementById('aus-fim').value = dataSelecionadaAtual;
+        atualizarSelectSubstitutoPrincipal();
+      }
+    }
+
+    function fecharModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    async function salvarAusencia() {
+      const professorId = document.getElementById('aus-prof').value;
+      const dataInicio = document.getElementById('aus-inicio').value;
+      const dataFim = document.getElementById('aus-fim').value || dataInicio;
+      const tipo = document.getElementById('aus-tipo').value;
+      const turno = document.getElementById('aus-turno').value;
+      const substitutoId = document.getElementById('aus-sub').value || null;
+
+      if (!professorId) return alert('Selecione um professor.');
+      if (!dataInicio) return alert('Selecione a data de início.');
+      if (dataFim < dataInicio) return alert('A data final não pode ser antes da inicial.');
+
+      if (DB.existeConflitoAusencia(professorId, dataInicio, dataFim, turno)) {
+        return alert('Já existe uma ausência registrada pra esse professor nesse período/turno.');
+      }
+
+      if (substitutoId) {
+        const motivo = DB.motivoConflitoSubstituto(substitutoId, dataInicio, dataFim, turno);
+        if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+      }
+
+      try {
+        await DB.salvarAusencia({ professorId, dataInicio, dataFim, tipo, turno, substitutoId });
+      } catch (e) { return; }
+
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      fecharModal('modal');
+    }
+  </script>
+</body>
+</html>
