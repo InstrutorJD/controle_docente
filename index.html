@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Escala Docente - Gestão Completa</title>
+  <meta name="claude:search" content="Ferramenta de escala do corpo docente com calendário mensal. Permite cadastrar professores e turmas, registrar ausências com substitutos e ver, dia a dia, quem está livre, em aula ou ausente. Inclui alertas de pendências, turmas sem professor e um painel de produtividade.">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
@@ -26,7 +26,7 @@
 
   <!-- OVERLAY DE CARREGAMENTO -->
   <div id="overlay-carregando" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-[100] flex items-center justify-center">
-    <p class="text-sm text-slate-500 font-medium">Conectando ao Supabase...</p>
+    <p class="text-sm text-slate-500 font-medium">Carregando dados...</p>
   </div>
 
   <div class="max-w-6xl mx-auto space-y-6">
@@ -378,14 +378,56 @@
     </div>
   </div>
 
+  <!-- DIÁLOGO DE AVISO / CONFIRMAÇÃO (substitui alert/confirm, que alguns ambientes bloqueiam) -->
+  <div id="dialogo" class="hidden fixed inset-0 bg-slate-900/40 z-[200] flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <p id="dialogo-texto" class="text-sm text-slate-700 whitespace-pre-line"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="dialogo-cancelar" class="border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium px-4 py-2 rounded-lg">Cancelar</button>
+        <button id="dialogo-ok" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2 rounded-lg">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    /* ---------------- DIÁLOGOS NA PÁGINA ---------------- */
+
+    function abrirDialogo(texto, comCancelar) {
+      return new Promise(resolve => {
+        const el = document.getElementById('dialogo');
+        const ok = document.getElementById('dialogo-ok');
+        const cancelar = document.getElementById('dialogo-cancelar');
+        document.getElementById('dialogo-texto').textContent = texto;
+        cancelar.classList.toggle('hidden', !comCancelar);
+        const fechar = (valor) => {
+          el.classList.add('hidden');
+          ok.onclick = cancelar.onclick = null;
+          document.removeEventListener('keydown', teclas);
+          resolve(valor);
+        };
+        const teclas = (e) => {
+          if (e.key === 'Escape') fechar(false);
+          if (e.key === 'Enter') { e.preventDefault(); fechar(true); }
+        };
+        ok.onclick = () => fechar(true);
+        cancelar.onclick = () => fechar(false);
+        document.addEventListener('keydown', teclas);
+        el.classList.remove('hidden');
+        ok.focus();
+      });
+    }
+
+    function avisar(texto) { abrirDialogo(texto, false); }
+    function confirmar(texto) { return abrirDialogo(texto, true); }
+
     /* ==========================================================================
        CAMADA DE DADOS
        Hoje: arrays em memória. Depois: trocar cada função aqui por uma query
        SQLite (sql.js), mantendo a MESMA ASSINATURA.
 
-       ATUALIZADO: agora roda contra Supabase (Postgres hospedado) — ver
-       schema-supabase.sql e o bloco "PERSISTÊNCIA: Supabase" mais abaixo.
+       ATUALIZADO: por ora os dados ficam no localStorage do navegador — ver o
+       bloco "PERSISTÊNCIA: localStorage" abaixo. (schema-supabase.sql fica
+       guardado para quando a conexão com o Supabase for criada.)
 
        Schema alvo (SQLite):
          professores(id INTEGER PK, nome TEXT, disciplina TEXT, tipo TEXT)
@@ -399,18 +441,48 @@
     const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     const TURNOS_TURMA = ['Manhã', 'Tarde', 'Noite'];
 
-    // Populado a partir do Supabase em recarregarStateDoBanco() — não editar direto.
+    // Populado a partir do localStorage em recarregarStateDoBanco() — não editar direto.
     const state = { professores: [], turmas: [], ausencias: [] };
 
-    /* ---------------- PERSISTÊNCIA: Supabase (Postgres hospedado) ----------------
-       Preencha com as credenciais do seu projeto (Project Settings > API no Supabase).
-       A anon key é pública por natureza — a proteção de verdade vem das policies
-       de RLS lá no banco, não do segredo dessa chave. */
+    /* ---------------- PERSISTÊNCIA: localStorage (navegador) ----------------
+       Os dados ficam salvos só no navegador de quem está usando (cada pessoa /
+       navegador tem a sua própria base). Para voltar ao Supabase depois, basta
+       reimplementar as funções do objeto DB mantendo as mesmas assinaturas. */
 
-    const SUPABASE_URL = 'https://milwwjmkddnladfjncsv.supabase.co';
-const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1pbHd3am1rZGRubGFkZmpuY3N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MTI5NzUsImV4cCI6MjEwMTA4ODk3NX0.LnMsv-pS6uPC5U4-6-dsGP3d6WIFBRxIaxe9_NXeunw';
+    const STORAGE_KEY = 'escala-docente:v1';
 
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    function lerBanco() {
+      try {
+        const bruto = localStorage.getItem(STORAGE_KEY);
+        const dados = bruto ? JSON.parse(bruto) : {};
+        return {
+          professores: dados.professores || [],
+          turmas: dados.turmas || [],
+          ausencias: dados.ausencias || [],
+          proximoId: dados.proximoId || 1
+        };
+      } catch (e) {
+        console.error('Base local corrompida, iniciando vazia.', e);
+        return { professores: [], turmas: [], ausencias: [], proximoId: 1 };
+      }
+    }
+
+    function gravarBanco(banco) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(banco));
+    }
+
+    // Lê, aplica a mudança e grava; depois recarrega o state ordenado.
+    async function alterarBanco(mutacao, msgErro) {
+      try {
+        const banco = lerBanco();
+        mutacao(banco, () => String(banco.proximoId++));
+        gravarBanco(banco);
+      } catch (erro) {
+        avisar(msgErro + ': ' + erro.message);
+        throw erro;
+      }
+      await recarregarStateDoBanco();
+    }
 
     function atualizarIndicadorConexao(status, mensagem) {
       const el = document.getElementById('indicador-conexao');
@@ -420,38 +492,24 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
     }
 
     async function recarregarStateDoBanco() {
-      const [profRes, turmaRes, ausRes] = await Promise.all([
-        supabaseClient.from('professores').select('*').order('nome'),
-        supabaseClient.from('turmas').select('*').order('nome'),
-        supabaseClient.from('ausencias').select('*').order('data_inicio')
-      ]);
-
-      if (profRes.error) throw profRes.error;
-      if (turmaRes.error) throw turmaRes.error;
-      if (ausRes.error) throw ausRes.error;
-
-      state.professores = profRes.data.map(r => ({
-        id: String(r.id), nome: r.nome, disc: r.disciplina || '', tipo: r.tipo
-      }));
-
-      state.turmas = turmaRes.data.map(r => ({
-        id: String(r.id), nome: r.nome, turno: r.turno, sala: r.sala || '',
-        professorId: r.professor_id ? String(r.professor_id) : '',
-        dias: r.dias_semana ? r.dias_semana.split(',').map(Number) : [],
-        dataInicio: r.data_inicio, dataFim: r.data_fim
-      }));
-
-      state.ausencias = ausRes.data.map(r => ({
-        id: String(r.id), professorId: String(r.professor_id),
-        dataInicio: r.data_inicio, dataFim: r.data_fim, turno: r.turno, tipo: r.tipo,
-        substitutoId: r.substituto_id ? String(r.substituto_id) : null
-      }));
+      const banco = lerBanco();
+      const porCampo = (campo) => (a, b) => (a[campo] || '').localeCompare(b[campo] || '', 'pt-BR');
+      state.professores = banco.professores.map(p => ({ ...p })).sort(porCampo('nome'));
+      state.turmas = banco.turmas.map(t => ({ ...t, dias: [...(t.dias || [])] })).sort(porCampo('nome'));
+      state.ausencias = banco.ausencias.map(a => ({ ...a })).sort(porCampo('dataInicio'));
     }
 
     async function inicializarBanco() {
-      atualizarIndicadorConexao('carregando', '🔄 Conectando ao Supabase...');
+      try {
+        const chaveTeste = STORAGE_KEY + ':teste';
+        localStorage.setItem(chaveTeste, '1');
+        localStorage.removeItem(chaveTeste);
+      } catch (e) {
+        atualizarIndicadorConexao('erro', '🔴 Armazenamento do navegador indisponível');
+        throw new Error('Este navegador não permite salvar dados localmente (modo privado ou bloqueio de armazenamento).');
+      }
       await recarregarStateDoBanco();
-      atualizarIndicadorConexao('ok', '🟢 Conectado ao Supabase — tudo sincronizado em tempo real');
+      atualizarIndicadorConexao('ok', '💾 Dados salvos neste navegador');
     }
 
     /* ---------------- HELPERS DE DATA (fuso local, nunca UTC) ---------------- */
@@ -533,87 +591,82 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       listarProfessores: () => state.professores,
       getProfessor: (id) => state.professores.find(p => p.id === id),
       salvarProfessor: async (dados) => {
-        let erro;
-        if (dados.id) {
-          ({ error: erro } = await supabaseClient.from('professores')
-            .update({ nome: dados.nome, disciplina: dados.disc || null, tipo: dados.tipo })
-            .eq('id', dados.id));
-        } else {
-          ({ error: erro } = await supabaseClient.from('professores')
-            .insert({ nome: dados.nome, disciplina: dados.disc || null, tipo: dados.tipo }));
-        }
-        if (erro) { alert('Erro ao salvar professor: ' + erro.message); throw erro; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco, novoId) => {
+          const corpo = { nome: dados.nome, disc: dados.disc || '', tipo: dados.tipo };
+          if (dados.id) {
+            const p = banco.professores.find(x => x.id === dados.id);
+            if (!p) throw new Error('professor não encontrado');
+            Object.assign(p, corpo);
+          } else {
+            banco.professores.push({ id: novoId(), ...corpo });
+          }
+        }, 'Erro ao salvar professor');
       },
       excluirProfessor: async (id) => {
-        // FKs do schema já cuidam da cascata: turma vira órfã, ausência do
-        // ausente é removida, referência de substituto vira NULL.
-        const { error } = await supabaseClient.from('professores').delete().eq('id', id);
-        if (error) { alert('Erro ao excluir professor: ' + error.message); throw error; }
-        await recarregarStateDoBanco();
+        // Mesma cascata das FKs do schema: turma vira órfã, ausência do
+        // ausente é removida, referência de substituto vira null.
+        await alterarBanco((banco) => {
+          banco.professores = banco.professores.filter(p => p.id !== id);
+          banco.turmas.forEach(t => { if (t.professorId === id) t.professorId = ''; });
+          banco.ausencias = banco.ausencias.filter(a => a.professorId !== id);
+          banco.ausencias.forEach(a => { if (a.substitutoId === id) a.substitutoId = null; });
+        }, 'Erro ao excluir professor');
       },
 
       // Turmas
       listarTurmas: () => state.turmas,
       getTurma: (id) => state.turmas.find(t => t.id === id),
       salvarTurma: async (dados) => {
-        let erro;
-        if (dados.id) {
-          const atualLocal = DB.getTurma(dados.id) || {};
-          const corpo = {
-            nome: dados.nome !== undefined ? dados.nome : atualLocal.nome,
-            turno: dados.turno !== undefined ? dados.turno : atualLocal.turno,
-            sala: dados.sala !== undefined ? dados.sala : atualLocal.sala,
-            professor_id: (dados.professorId !== undefined ? dados.professorId : atualLocal.professorId) || null,
-            dias_semana: (dados.dias !== undefined ? dados.dias : atualLocal.dias).join(','),
-            data_inicio: dados.dataInicio !== undefined ? dados.dataInicio : atualLocal.dataInicio,
-            data_fim: dados.dataFim !== undefined ? dados.dataFim : atualLocal.dataFim
-          };
-          ({ error: erro } = await supabaseClient.from('turmas').update(corpo).eq('id', dados.id));
-        } else {
-          ({ error: erro } = await supabaseClient.from('turmas').insert({
-            nome: dados.nome, turno: dados.turno, sala: dados.sala,
-            professor_id: dados.professorId || null, dias_semana: dados.dias.join(','),
-            data_inicio: dados.dataInicio, data_fim: dados.dataFim
-          }));
-        }
-        if (erro) { alert('Erro ao salvar turma: ' + erro.message); throw erro; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco, novoId) => {
+          if (dados.id) {
+            const t = banco.turmas.find(x => x.id === dados.id);
+            if (!t) throw new Error('turma não encontrada');
+            ['nome', 'turno', 'sala', 'professorId', 'dataInicio', 'dataFim'].forEach(c => {
+              if (dados[c] !== undefined) t[c] = dados[c];
+            });
+            if (dados.dias !== undefined) t.dias = [...dados.dias];
+            t.professorId = t.professorId || '';
+          } else {
+            banco.turmas.push({
+              id: novoId(), nome: dados.nome, turno: dados.turno, sala: dados.sala || '',
+              professorId: dados.professorId || '', dias: [...(dados.dias || [])],
+              dataInicio: dados.dataInicio, dataFim: dados.dataFim
+            });
+          }
+        }, 'Erro ao salvar turma');
       },
       excluirTurma: async (id) => {
-        const { error } = await supabaseClient.from('turmas').delete().eq('id', id);
-        if (error) { alert('Erro ao excluir turma: ' + error.message); throw error; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco) => {
+          banco.turmas = banco.turmas.filter(t => t.id !== id);
+        }, 'Erro ao excluir turma');
       },
 
       // Ausências
       listarAusencias: () => state.ausencias,
       getAusencia: (id) => state.ausencias.find(a => a.id === id),
       salvarAusencia: async (dados) => {
-        const { error } = await supabaseClient.from('ausencias').insert({
-          professor_id: dados.professorId, data_inicio: dados.dataInicio, data_fim: dados.dataFim,
-          turno: dados.turno, tipo: dados.tipo, substituto_id: dados.substitutoId || null
-        });
-        if (error) { alert('Erro ao registrar ausência: ' + error.message); throw error; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco, novoId) => {
+          banco.ausencias.push({
+            id: novoId(), professorId: dados.professorId,
+            dataInicio: dados.dataInicio, dataFim: dados.dataFim,
+            turno: dados.turno, tipo: dados.tipo, substitutoId: dados.substitutoId || null
+          });
+        }, 'Erro ao registrar ausência');
       },
       atualizarAusencia: async (id, dados) => {
-        const atualLocal = DB.getAusencia(id) || {};
-        const corpo = {
-          data_inicio: dados.dataInicio !== undefined ? dados.dataInicio : atualLocal.dataInicio,
-          data_fim: dados.dataFim !== undefined ? dados.dataFim : atualLocal.dataFim,
-          turno: dados.turno !== undefined ? dados.turno : atualLocal.turno,
-          tipo: dados.tipo !== undefined ? dados.tipo : atualLocal.tipo,
-          substituto_id: (dados.substitutoId !== undefined ? dados.substitutoId : atualLocal.substitutoId) || null
-        };
-        const { error } = await supabaseClient.from('ausencias').update(corpo).eq('id', id);
-        if (error) { alert('Erro ao atualizar ausência: ' + error.message); throw error; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco) => {
+          const a = banco.ausencias.find(x => x.id === id);
+          if (!a) throw new Error('ausência não encontrada');
+          ['dataInicio', 'dataFim', 'turno', 'tipo', 'substitutoId'].forEach(c => {
+            if (dados[c] !== undefined) a[c] = dados[c];
+          });
+          a.substitutoId = a.substitutoId || null;
+        }, 'Erro ao atualizar ausência');
       },
       excluirAusencia: async (id) => {
-        const { error } = await supabaseClient.from('ausencias').delete().eq('id', id);
-        if (error) { alert('Erro ao excluir ausência: ' + error.message); throw error; }
-        await recarregarStateDoBanco();
+        await alterarBanco((banco) => {
+          banco.ausencias = banco.ausencias.filter(a => a.id !== id);
+        }, 'Erro ao excluir ausência');
       },
 
       // true se já existe ausência do mesmo professor com período/turno sobrepostos
@@ -789,7 +842,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       } catch (erro) {
         console.error(erro);
         document.getElementById('overlay-carregando').innerHTML =
-          '<p class="text-sm text-rose-600 font-medium px-6 text-center">Não deu pra conectar ao Supabase. Confira SUPABASE_URL/SUPABASE_ANON_KEY no código e se as tabelas existem (rode schema-supabase.sql).<br><span class="text-xs text-slate-400">' + erro.message + '</span></p>';
+          '<p class="text-sm text-rose-600 font-medium px-6 text-center">Não foi possível carregar os dados salvos no navegador.<br><span class="text-xs text-slate-400">' + erro.message + '</span></p>';
         return;
       }
 
@@ -886,7 +939,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
     }
 
     async function excluirAusenciaDaLista(id) {
-      if (!confirm('Excluir este registro de ausência?')) return;
+      if (!await confirmar('Excluir este registro de ausência?')) return;
       try {
         await DB.excluirAusencia(id);
       } catch (e) { return; }
@@ -931,11 +984,11 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
     async function atribuirSubstitutoPendencia(ausenciaId) {
       const select = document.getElementById(`pend-sub-${ausenciaId}`);
       const substitutoId = select.value;
-      if (!substitutoId) return alert('Escolha um substituto.');
+      if (!substitutoId) return avisar('Escolha um substituto.');
 
       const ausencia = DB.getAusencia(ausenciaId);
       const motivo = DB.motivoConflitoSubstituto(substitutoId, ausencia.dataInicio, ausencia.dataFim, ausencia.turno, ausenciaId);
-      if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+      if (motivo) return avisar(`Substituto indisponível: ${motivo}`);
 
       try {
         await DB.atualizarAusencia(ausenciaId, { substitutoId });
@@ -988,7 +1041,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
     async function atribuirProfessorTurmaOrfa(turmaId) {
       const select = document.getElementById(`orfa-prof-${turmaId}`);
       const professorId = select.value;
-      if (!professorId) return alert('Escolha um professor.');
+      if (!professorId) return avisar('Escolha um professor.');
 
       try {
         await DB.salvarTurma({ id: turmaId, professorId });
@@ -1032,17 +1085,17 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       const turno = document.getElementById('edit-aus-turno').value;
       const substitutoId = document.getElementById('edit-aus-sub').value || null;
 
-      if (!dataInicio) return alert('Selecione a data de início.');
-      if (dataFim < dataInicio) return alert('A data final não pode ser antes da inicial.');
+      if (!dataInicio) return avisar('Selecione a data de início.');
+      if (dataFim < dataInicio) return avisar('A data final não pode ser antes da inicial.');
 
       const ausencia = DB.getAusencia(id);
       if (DB.existeConflitoAusencia(ausencia.professorId, dataInicio, dataFim, turno, id)) {
-        return alert('Já existe uma ausência registrada pra esse professor nesse período/turno.');
+        return avisar('Já existe uma ausência registrada pra esse professor nesse período/turno.');
       }
 
       if (substitutoId) {
         const motivo = DB.motivoConflitoSubstituto(substitutoId, dataInicio, dataFim, turno, id);
-        if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+        if (motivo) return avisar(`Substituto indisponível: ${motivo}`);
       }
 
       try {
@@ -1057,7 +1110,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
 
     async function excluirAusenciaEdicao() {
       const id = document.getElementById('edit-aus-id').value;
-      if (!confirm('Excluir este registro de ausência?')) return;
+      if (!await confirmar('Excluir este registro de ausência?')) return;
 
       try {
         await DB.excluirAusencia(id);
@@ -1242,7 +1295,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       const aviso = vinculado
         ? `"${prof.nome}" leciona turma(s) cadastradas. Excluir mesmo assim? As turmas ficarão sem professor.`
         : `Tem certeza que deseja apagar o professor "${prof.nome}"?`;
-      if (confirm(aviso)) {
+      if (await confirmar(aviso)) {
         try {
           await DB.excluirProfessor(id);
         } catch (e) { return; }
@@ -1269,7 +1322,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       const nome = document.getElementById('prof-nome').value.trim();
       const disc = document.getElementById('prof-disc').value.trim();
       const tipo = document.getElementById('prof-tipo').value;
-      if (!nome) return alert('Informe o nome do professor.');
+      if (!nome) return avisar('Informe o nome do professor.');
 
       try {
         await DB.salvarProfessor({ id: id || null, nome, disc, tipo });
@@ -1380,7 +1433,7 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
     async function excluirTurma(id) {
       const turma = DB.getTurma(id);
       if (!turma) return;
-      if (confirm(`Tem certeza que deseja apagar a turma "${turma.nome}"?`)) {
+      if (await confirmar(`Tem certeza que deseja apagar a turma "${turma.nome}"?`)) {
         try {
           await DB.excluirTurma(id);
         } catch (e) { return; }
@@ -1402,11 +1455,11 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       const dataFim = document.getElementById('turma-fim').value;
       const dias = diasSelecionados();
 
-      if (!nome) return alert('Informe o nome da turma.');
-      if (!dias.length) return alert('Selecione ao menos um dia de aula.');
-      if (!dataInicio) return alert('Informe a data de início das aulas.');
-      if (!dataFim) return alert('Informe a data de fim das aulas.');
-      if (dataFim < dataInicio) return alert('A data de fim não pode ser antes da data de início.');
+      if (!nome) return avisar('Informe o nome da turma.');
+      if (!dias.length) return avisar('Selecione ao menos um dia de aula.');
+      if (!dataInicio) return avisar('Informe a data de início das aulas.');
+      if (!dataFim) return avisar('Informe a data de fim das aulas.');
+      if (dataFim < dataInicio) return avisar('A data de fim não pode ser antes da data de início.');
 
       try {
         await DB.salvarTurma({ id: id || null, nome, turno, sala, professorId, dias, dataInicio, dataFim });
@@ -1534,17 +1587,17 @@ const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
       const turno = document.getElementById('aus-turno').value;
       const substitutoId = document.getElementById('aus-sub').value || null;
 
-      if (!professorId) return alert('Selecione um professor.');
-      if (!dataInicio) return alert('Selecione a data de início.');
-      if (dataFim < dataInicio) return alert('A data final não pode ser antes da inicial.');
+      if (!professorId) return avisar('Selecione um professor.');
+      if (!dataInicio) return avisar('Selecione a data de início.');
+      if (dataFim < dataInicio) return avisar('A data final não pode ser antes da inicial.');
 
       if (DB.existeConflitoAusencia(professorId, dataInicio, dataFim, turno)) {
-        return alert('Já existe uma ausência registrada pra esse professor nesse período/turno.');
+        return avisar('Já existe uma ausência registrada pra esse professor nesse período/turno.');
       }
 
       if (substitutoId) {
         const motivo = DB.motivoConflitoSubstituto(substitutoId, dataInicio, dataFim, turno);
-        if (motivo) return alert(`Substituto indisponível: ${motivo}`);
+        if (motivo) return avisar(`Substituto indisponível: ${motivo}`);
       }
 
       try {
