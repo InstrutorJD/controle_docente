@@ -37,62 +37,121 @@
     /* Permissões: .so-admin só aparece logada como administradora; .so-visitante, só deslogada */
     body:not(.admin) .so-admin { display: none !important; }
     body.admin .so-visitante { display: none !important; }
+
+    /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
+    .item-menu { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569; text-align: left; transition: background-color .15s, color .15s; }
+    .item-menu:hover { background-color: #f1f5f9; color: #0f172a; }
+    .item-menu.ativo { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+    .item-menu svg { flex-shrink: 0; color: #64748b; }
+    .item-menu.ativo svg, .item-menu:hover svg { color: #0f172a; }
+    .item-menu:focus-visible, .botao-icone:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+    #menu-lateral.aberto { transform: translateX(0); }
+    @media (prefers-reduced-motion: reduce) { #menu-lateral { transition: none !important; } }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased p-4 md:p-8">
+<body class="bg-slate-50 text-slate-800 antialiased">
 
   <!-- OVERLAY DE CARREGAMENTO -->
   <div id="overlay-carregando" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-[100] flex items-center justify-center">
     <p class="text-sm text-slate-500 font-medium">Carregando dados...</p>
   </div>
 
-  <div class="max-w-6xl mx-auto space-y-6">
+  <!-- BARRA DO TOPO (abre o menu lateral) -->
+  <header class="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur border-b border-slate-200 flex items-center gap-3 px-3">
+    <button id="botao-menu" onclick="abrirMenu()" class="botao-icone relative w-10 h-10 -ml-1 flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label="Abrir menu" aria-controls="menu-lateral" aria-expanded="false">
+      <span data-icone="menu" data-classe="w-5 h-5"></span>
+      <span id="ponto-alerta" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+    </button>
+    <span class="flex items-center gap-2 font-bold text-sm text-slate-900">
+      <span class="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center"><span data-icone="calendario" data-classe="w-4 h-4"></span></span>
+      Escala Docente
+    </span>
+  </header>
 
-    <!-- HEADER -->
-    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight text-slate-900">Escala de Corpo Docente</h1>
-        <p class="text-xs text-slate-500">Clique em qualquer dia para inspecionar a disponibilidade do quadro.</p>
-        <p id="indicador-conexao" class="text-[11px] font-medium mt-0.5"></p>
-        <button id="botao-importar" onclick="importarDadosDoNavegador()" class="so-admin hidden mt-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-2.5 py-1 rounded-md transition">
-          ⬆️ Importar dados salvos neste navegador para o Supabase
-        </button>
-      </div>
-      <div class="flex flex-wrap gap-2 items-center">
-        <button id="badge-pendencias" onclick="abrirModalPendencias()" class="hidden bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
-          ⚠️ <span id="badge-pendencias-count">0</span> pendência(s)
-        </button>
-        <button id="badge-turmas-orfas" onclick="abrirModalTurmasOrfas()" class="hidden bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
-          ⚠️ <span id="badge-turmas-orfas-count">0</span> turma(s) sem professor
-        </button>
-        <button onclick="abrirModalListaProfessores()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
-          ⚙️ Professores
-        </button>
-        <button onclick="abrirModalListaTurmas()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
-          ⚙️ Turmas
-        </button>
-        <button onclick="abrirModalListaAusencias()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
-          ⚙️ Ausências
-        </button>
-        <button onclick="abrirModalProdutividade()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
-          📊 Produtividade
-        </button>
-        <button onclick="abrirModal('ausencia')" class="so-admin bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs transition shadow-sm">
-          + Registrar Ausência
-        </button>
-        <button onclick="abrirModalLogin()" class="so-visitante bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
-          🔐 Entrar
-        </button>
-        <span class="so-admin flex items-center gap-1.5 text-[11px] text-slate-500 pl-1">
-          👤 <span id="nome-usuaria" class="font-semibold text-slate-700"></span>
-          <button onclick="sairDaConta()" class="text-slate-500 hover:text-rose-600 underline underline-offset-2">Sair</button>
+  <!-- Fundo escuro atrás do menu aberto -->
+  <div id="fundo-menu" onclick="fecharMenu()" class="hidden fixed inset-0 z-40 bg-slate-900/40"></div>
+
+  <!-- MENU LATERAL -->
+  <aside id="menu-lateral" aria-label="Menu principal" class="fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-white border-r border-slate-200 shadow-xl flex flex-col -translate-x-full transition-transform duration-200">
+    <div class="h-14 shrink-0 flex items-center justify-between gap-2 px-4 border-b border-slate-100">
+      <span class="flex items-center gap-2.5 min-w-0">
+        <span class="w-8 h-8 shrink-0 rounded-lg bg-slate-900 text-white flex items-center justify-center"><span data-icone="calendario" data-classe="w-4 h-4"></span></span>
+        <span class="min-w-0">
+          <span class="block text-sm font-bold text-slate-900 leading-tight">Escala Docente</span>
+          <span class="block text-[10px] text-slate-400 leading-tight">Gestão do corpo docente</span>
         </span>
+      </span>
+      <button onclick="fecharMenu()" class="botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Fechar menu">
+        <span data-icone="fechar" data-classe="w-5 h-5"></span>
+      </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <button onclick="acaoMenu(() => abrirModal('ausencia'))" class="so-admin w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2.5 rounded-lg shadow-sm transition">
+        <span data-icone="mais" data-classe="w-4 h-4"></span> Registrar ausência
+      </button>
+
+      <div class="space-y-0.5">
+        <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Navegação</p>
+        <button onclick="acaoMenu(irParaEscala)" class="item-menu ativo" aria-current="page">
+          <span data-icone="calendario" data-classe="w-[18px] h-[18px]"></span> Escala
+        </button>
+        <button onclick="acaoMenu(abrirModalListaProfessores)" class="item-menu so-admin">
+          <span data-icone="professores" data-classe="w-[18px] h-[18px]"></span> Professores
+        </button>
+        <button onclick="acaoMenu(abrirModalListaTurmas)" class="item-menu so-admin">
+          <span data-icone="turmas" data-classe="w-[18px] h-[18px]"></span> Turmas
+        </button>
+        <button onclick="acaoMenu(abrirModalListaAusencias)" class="item-menu so-admin">
+          <span data-icone="ausencias" data-classe="w-[18px] h-[18px]"></span> Ausências
+        </button>
+        <button onclick="acaoMenu(abrirModalProdutividade)" class="item-menu so-admin">
+          <span data-icone="produtividade" data-classe="w-[18px] h-[18px]"></span> Produtividade
+        </button>
       </div>
-    </header>
+
+      <div id="secao-alertas" class="hidden space-y-1.5">
+        <p class="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Alertas</p>
+        <button id="badge-pendencias" onclick="acaoMenu(abrirModalPendencias)" class="hidden w-full flex items-center gap-2.5 text-left bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold px-3 py-2 rounded-lg text-xs transition">
+          <span data-icone="alerta" data-classe="w-4 h-4 shrink-0"></span>
+          <span><span id="badge-pendencias-count">0</span> pendência(s)</span>
+        </button>
+        <button id="badge-turmas-orfas" onclick="acaoMenu(abrirModalTurmasOrfas)" class="hidden w-full flex items-center gap-2.5 text-left bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 font-semibold px-3 py-2 rounded-lg text-xs transition">
+          <span data-icone="semProfessor" data-classe="w-4 h-4 shrink-0"></span>
+          <span><span id="badge-turmas-orfas-count">0</span> turma(s) sem professor</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="shrink-0 border-t border-slate-100 p-3 space-y-2">
+      <p id="indicador-conexao" class="px-1 text-[11px] font-medium"></p>
+      <button onclick="acaoMenu(abrirModalLogin)" class="so-visitante item-menu border border-slate-200">
+        <span data-icone="entrar" data-classe="w-[18px] h-[18px]"></span> Entrar
+      </button>
+      <div class="so-admin flex items-center gap-2.5 px-1">
+        <span class="w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><span data-icone="usuaria" data-classe="w-4 h-4"></span></span>
+        <span class="min-w-0 flex-1">
+          <span id="nome-usuaria" class="block text-xs font-semibold text-slate-800 truncate"></span>
+        </span>
+        <button onclick="acaoMenu(sairDaConta)" class="botao-icone w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50" aria-label="Sair" title="Sair">
+          <span data-icone="sair" data-classe="w-4 h-4"></span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CONTEÚDO -->
+  <div>
+  <div class="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
+
+    <div id="topo-escala">
+      <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Escala de Corpo Docente</h1>
+      <p class="text-xs text-slate-500">Clique em qualquer dia para inspecionar a disponibilidade do quadro.</p>
+    </div>
 
     <!-- PAINEL DE STATUS -->
-    <section class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+    <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div class="flex justify-between items-center gap-2 border-b border-slate-100 pb-2">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Status em Tempo Real</span>
         <span id="label-data-selecionada" class="text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-md">
           Carregando...
@@ -102,10 +161,11 @@
     </section>
 
     <!-- CALENDÁRIO -->
-    <main class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+    <main class="bg-white p-3 sm:p-4 md:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
       <div id="calendar" class="min-h-[550px]"></div>
     </main>
 
+  </div>
   </div>
 
   <!-- MODAL: PROFESSOR / AUSÊNCIA -->
@@ -113,7 +173,7 @@
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 id="modal-titulo" class="text-sm font-bold text-slate-900"></h3>
-        <button onclick="fecharModal('modal')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
 
       <!-- Form Professor -->
@@ -196,13 +256,13 @@
 
   <!-- MODAL: LISTA PROFESSORES -->
   <div id="modal-lista" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Gerenciar Professores</h3>
           <p class="text-[11px] text-slate-500">Edite dados ou remova integrantes da equipe.</p>
         </div>
-        <button onclick="fecharModal('modal-lista')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-lista')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <div id="container-lista-professores" class="max-h-60 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
       <div class="pt-2">
@@ -218,7 +278,7 @@
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 id="modal-turma-titulo" class="text-sm font-bold text-slate-900">Nova Turma</h3>
-        <button onclick="fecharModal('modal-turma')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-turma')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <form id="form-turma" class="space-y-3">
         <input type="hidden" id="turma-edit-id" value="">
@@ -272,9 +332,9 @@
           <p id="quadro-dia-resumo" class="text-[11px] text-slate-500"></p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button onclick="navegarQuadroDia(-1)" class="w-7 h-7 rounded-md border border-slate-200 hover:bg-slate-50 text-xs text-slate-600" title="Dia anterior" aria-label="Dia anterior">‹</button>
-          <button onclick="navegarQuadroDia(1)" class="w-7 h-7 rounded-md border border-slate-200 hover:bg-slate-50 text-xs text-slate-600" title="Próximo dia" aria-label="Próximo dia">›</button>
-          <button onclick="fecharModal('modal-quadro-dia')" class="w-7 h-7 text-slate-400 hover:text-slate-600 text-sm" aria-label="Fechar">✕</button>
+          <button onclick="navegarQuadroDia(-1)" class="botao-icone w-8 h-8 flex items-center justify-center rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600" title="Dia anterior" aria-label="Dia anterior"><span data-icone="anterior" data-classe="w-4 h-4"></span></button>
+          <button onclick="navegarQuadroDia(1)" class="botao-icone w-8 h-8 flex items-center justify-center rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600" title="Próximo dia" aria-label="Próximo dia"><span data-icone="proximo" data-classe="w-4 h-4"></span></button>
+          <button onclick="fecharModal('modal-quadro-dia')" class="botao-icone w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
         </div>
       </div>
       <div id="quadro-dia-conteudo" class="space-y-4"></div>
@@ -287,13 +347,13 @@
 
   <!-- MODAL: LISTA TURMAS -->
   <div id="modal-lista-turmas" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Gerenciar Turmas</h3>
           <p class="text-[11px] text-slate-500">Edite dados ou remova turmas cadastradas.</p>
         </div>
-        <button onclick="fecharModal('modal-lista-turmas')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-lista-turmas')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <div id="container-lista-turmas" class="max-h-60 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
       <div class="pt-2">
@@ -306,13 +366,13 @@
 
   <!-- MODAL: TURMAS ÓRFÃS (SEM PROFESSOR) -->
   <div id="modal-turmas-orfas" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Turmas sem Professor</h3>
           <p class="text-[11px] text-slate-500">Turmas cadastradas sem professor responsável vinculado.</p>
         </div>
-        <button onclick="fecharModal('modal-turmas-orfas')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-turmas-orfas')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <div id="container-turmas-orfas" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
     </div>
@@ -327,7 +387,7 @@
           <p class="text-[11px] text-slate-500">Horas em aula, ausente e livre sobre a carga horária do período.</p>
           <p class="text-[10px] text-slate-400">40h: 4h por turno, 8h por dia • 25h: 5h por turno, 5h por dia • Horista: aulas atribuídas, 4h por turno</p>
         </div>
-        <button onclick="fecharModal('modal-produtividade')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-produtividade')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
 
       <div class="space-y-2">
@@ -360,13 +420,13 @@
 
   <!-- MODAL: LISTA AUSÊNCIAS -->
   <div id="modal-lista-ausencias" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Gerenciar Ausências</h3>
           <p class="text-[11px] text-slate-500">Editar ou cancelar não depende de achar o dia certo no calendário.</p>
         </div>
-        <button onclick="fecharModal('modal-lista-ausencias')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-lista-ausencias')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <div id="container-lista-ausencias" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
     </div>
@@ -374,13 +434,13 @@
 
   <!-- MODAL: PENDÊNCIAS (AUSÊNCIAS SEM SUBSTITUTO) -->
   <div id="modal-pendencias" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-100 pb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Pendências de Substituição</h3>
           <p class="text-[11px] text-slate-500">Ausências registradas sem substituto definido.</p>
         </div>
-        <button onclick="fecharModal('modal-pendencias')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-pendencias')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <div id="container-pendencias" class="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1"></div>
     </div>
@@ -388,13 +448,13 @@
 
   <!-- MODAL: EDITAR AUSÊNCIA -->
   <div id="modal-editar-ausencia" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Editar Ausência</h3>
           <p id="edit-aus-prof-nome" class="text-[11px] text-slate-500"></p>
         </div>
-        <button onclick="fecharModal('modal-editar-ausencia')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        <button onclick="fecharModal('modal-editar-ausencia')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <input type="hidden" id="edit-aus-id" value="">
       <div class="grid grid-cols-2 gap-2">
@@ -441,13 +501,13 @@
 
   <!-- MODAL: LOGIN DAS ADMINISTRADORAS -->
   <div id="modal-login" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <div>
-          <h3 class="text-sm font-bold text-slate-900">Entrar como administradora</h3>
+          <h3 class="text-sm font-bold text-slate-900">Entrar</h3>
           <p class="text-[11px] text-slate-500">Para cadastrar, editar, remover e ver a produtividade.</p>
         </div>
-        <button onclick="fecharModal('modal-login')" class="text-slate-400 hover:text-slate-600 text-sm" aria-label="Fechar">✕</button>
+        <button onclick="fecharModal('modal-login')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
       <form id="form-login" onsubmit="event.preventDefault(); entrarNaConta();" class="space-y-3">
         <div>
@@ -476,6 +536,96 @@
   </div>
 
   <script>
+    /* ---------------- ÍCONES ----------------
+       Desenhos em SVG de traço, no estilo Lucide, sem depender de outra biblioteca.
+       No HTML: <span data-icone="nome" data-classe="w-4 h-4"></span>
+       No JS:   icone('nome', 'w-4 h-4') */
+
+    const ICONES = {
+      calendario: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
+      professores: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+      turmas: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/><path d="M22 10v6"/>',
+      ausencias: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m14 14-4 4M10 14l4 4"/>',
+      produtividade: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+      mais: '<path d="M5 12h14M12 5v14"/>',
+      alerta: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
+      semProfessor: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/>',
+      entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
+      sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+      usuaria: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+      menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+      fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
+      editar: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+      excluir: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
+      anterior: '<path d="m15 18-6-6 6-6"/>',
+      proximo: '<path d="m9 18 6-6-6-6"/>'
+    };
+
+    function icone(nome, classe = 'w-4 h-4') {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${classe}" aria-hidden="true">${ICONES[nome] || ''}</svg>`;
+    }
+
+    // Troca cada <span data-icone> pelo SVG (o span continua, só ganha o desenho)
+    function desenharIcones(raiz = document) {
+      raiz.querySelectorAll('[data-icone]').forEach(el => {
+        el.innerHTML = icone(el.dataset.icone, el.dataset.classe || 'w-4 h-4');
+        el.classList.add('inline-flex', 'shrink-0');
+      });
+    }
+    desenharIcones();
+
+    /* ---------------- MENU LATERAL ----------------
+       Fica escondido e abre como gaveta pelo botão do topo, em qualquer tamanho de tela. */
+
+    function abrirMenu() {
+      document.getElementById('menu-lateral').classList.add('aberto');
+      document.getElementById('fundo-menu').classList.remove('hidden');
+      document.getElementById('botao-menu').setAttribute('aria-expanded', 'true');
+      document.body.classList.add('overflow-hidden');
+      // foca o primeiro item visível (os de administradora podem estar escondidos)
+      [...document.querySelectorAll('#menu-lateral nav button')].find(b => b.offsetParent)?.focus();
+    }
+
+    function fecharMenu() {
+      const estavaAberto = document.getElementById('menu-lateral').classList.contains('aberto');
+      document.getElementById('menu-lateral').classList.remove('aberto');
+      document.getElementById('fundo-menu').classList.add('hidden');
+      document.getElementById('botao-menu').setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('overflow-hidden');
+      if (estavaAberto) document.getElementById('botao-menu').focus();
+    }
+
+    // Itens do menu abrem a tela por cima e o menu continua aberto ao fundo,
+    // para voltar a ele ao fechar a tela
+    function acaoMenu(acao) {
+      acao();
+    }
+
+    // "Escala" é a própria página: fecha o menu e volta ao topo
+    function irParaEscala() {
+      fecharMenu();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // true se alguma tela (modal) ou diálogo está aberto por cima do menu
+    function haTelaAberta() {
+      return [...document.querySelectorAll('.fixed.inset-0.z-50, #dialogo')]
+        .some(el => !el.classList.contains('hidden'));
+    }
+
+    document.addEventListener('keydown', (e) => {
+      // Esc fecha o menu só quando não há tela aberta por cima dele
+      if (e.key === 'Escape' && !haTelaAberta() && document.getElementById('menu-lateral').classList.contains('aberto')) fecharMenu();
+    });
+
+    // Seção "Alertas" do menu e ponto vermelho no botão do menu
+    function atualizarSecaoAlertas() {
+      const algum = ['badge-pendencias', 'badge-turmas-orfas']
+        .some(id => !document.getElementById(id).classList.contains('hidden'));
+      document.getElementById('secao-alertas').classList.toggle('hidden', !algum);
+      document.getElementById('ponto-alerta').classList.toggle('hidden', !algum);
+    }
+
     /* ---------------- DIÁLOGOS NA PÁGINA ---------------- */
 
     function abrirDialogo(texto, comCancelar) {
@@ -791,30 +941,6 @@
             atualizarIndicadorConexao('erro', '🟠 Conectado ao Supabase, sem tempo real (recarregue para ver mudanças de outras pessoas)');
           }
         });
-      },
-
-      // Copia os dados salvos neste navegador para o Supabase, refazendo os ids
-      async importarDoNavegador() {
-        const b = lerBanco();
-        const ids = new Map(); // id local do professor → id no Supabase
-        const linha = async (tabela, corpo) =>
-          checar(await sb.from(tabela).insert(corpo).select('id').single()).id;
-
-        for (const p of b.professores) {
-          ids.set(p.id, String(await linha('professores', paraBanco.professor(p))));
-        }
-        for (const t of b.turmas) {
-          await linha('turmas', paraBanco.turma({ ...t, id: undefined, professorId: ids.get(t.professorId) || '' }));
-        }
-        let ausencias = 0;
-        for (const a of b.ausencias) {
-          if (!ids.has(a.professorId)) continue;
-          await linha('ausencias', paraBanco.ausencia({
-            ...a, professorId: ids.get(a.professorId), substitutoId: ids.get(a.substitutoId) || null
-          }));
-          ausencias++;
-        }
-        return { professores: b.professores.length, turmas: b.turmas.length, ausencias };
       }
     };
 
@@ -962,9 +1088,10 @@
 
     function atualizarIndicadorConexao(status, mensagem) {
       const el = document.getElementById('indicador-conexao');
-      const cores = { ok: 'text-emerald-600', erro: 'text-rose-600', carregando: 'text-slate-400' };
-      el.textContent = mensagem;
-      el.className = 'text-[11px] font-medium mt-0.5 ' + (cores[status] || cores.carregando);
+      const cores = { erro: 'text-rose-600', carregando: 'text-slate-400' };
+      // Conexão funcionando não mostra mensagem; só "conectando" e falhas aparecem
+      el.textContent = status === 'ok' ? '' : mensagem;
+      el.className = 'px-1 text-[11px] font-medium ' + (cores[status] || cores.carregando) + (status === 'ok' ? ' hidden' : '');
     }
 
     async function recarregarStateDoBanco() {
@@ -1398,6 +1525,7 @@
         firstDay: 0,
         headerToolbar: { left: 'prev,next today', center: 'title', right: 'semanal,mensal' },
         buttonText: { today: 'Hoje' },
+        noEventsText: 'Nada nesta semana',
         customButtons: {
           semanal: { text: 'Semanal', click: () => trocarVisao('semanal') },
           mensal: { text: 'Mensal', click: () => trocarVisao('mensal') }
@@ -1450,7 +1578,6 @@
             console.error('Falha ao atualizar em tempo real', erro);
           }
         });
-        atualizarBotaoImportar();
       }
 
       // Página aberta de um dia pro outro: à meia-noite o painel passa pro dia novo
@@ -1481,6 +1608,7 @@
       const badge = document.getElementById('badge-pendencias');
       document.getElementById('badge-pendencias-count').textContent = pendencias.length;
       badge.classList.toggle('hidden', pendencias.length === 0);
+      atualizarSecaoAlertas();
     }
 
     function formatarPeriodo(a) {
@@ -1505,8 +1633,8 @@
                   <p class="text-[10px] text-slate-400">${sub ? 'Substituto: ' + sub.nome : 'Sem substituto'}</p>
                 </div>
                 <div class="flex gap-1">
-                  <button onclick="fecharModal('modal-lista-ausencias'); abrirModalEditarAusencia('${a.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
-                  <button onclick="excluirAusenciaDaLista('${a.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+                  <button onclick="fecharModal('modal-lista-ausencias'); abrirModalEditarAusencia('${a.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+                  <button onclick="excluirAusenciaDaLista('${a.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
                 </div>
               </div>`;
           }).join('')
@@ -1590,6 +1718,7 @@
       const badge = document.getElementById('badge-turmas-orfas');
       document.getElementById('badge-turmas-orfas-count').textContent = orfas.length;
       badge.classList.toggle('hidden', orfas.length === 0);
+      atualizarSecaoAlertas();
     }
 
     function abrirModalTurmasOrfas() {
@@ -1850,8 +1979,8 @@
               <p class="text-[10px] text-slate-500">${p.disc || 'Sem disciplina'} • <span class="font-medium">${p.tipo}</span> • ${rotuloCarga(p)}</p>
             </div>
             <div class="flex gap-1">
-              <button onclick="editarProfessor('${p.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
-              <button onclick="excluirProfessor('${p.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+              <button onclick="editarProfessor('${p.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+              <button onclick="excluirProfessor('${p.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
             </div>
           </div>`).join('')
         : `<p class="text-xs text-slate-400 text-center py-4">Nenhum professor cadastrado.</p>`;
@@ -1987,8 +2116,8 @@
                   <p class="text-[10px] text-slate-400">${periodo}</p>
                 </div>
                 <div class="flex gap-1">
-                  <button onclick="editarTurma('${t.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
-                  <button onclick="excluirTurma('${t.id}')" class="p-1.5 hover:bg-rose-50 rounded text-xs text-rose-600" title="Excluir">🗑️</button>
+                  <button onclick="editarTurma('${t.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+                  <button onclick="excluirTurma('${t.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
                 </div>
               </div>`;
           }).join('')
@@ -2188,9 +2317,9 @@
 
     function fecharModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    /* ---------------- ATUALIZAÇÃO GERAL / IMPORTAÇÃO ---------------- */
+    /* ---------------- ATUALIZAÇÃO GERAL ---------------- */
 
-    // Redesenha tudo a partir do state (usado pelo tempo real e pela importação)
+    // Redesenha tudo a partir do state (usado pelo tempo real)
     function atualizarTela() {
       renderOptionsProfessores();
       atualizarCalendario();
@@ -2199,44 +2328,6 @@
       atualizarBadgeTurmasOrfas();
       const quadroAberto = !document.getElementById('modal-quadro-dia').classList.contains('hidden');
       if (quadroAberto && quadroDiaAtual) abrirQuadroDia(quadroDiaAtual);
-    }
-
-    // Botão aparece com Supabase ativo e dados ainda guardados no navegador
-    function atualizarBotaoImportar() {
-      const b = lerBanco();
-      const temDados = b.professores.length || b.turmas.length || b.ausencias.length;
-      document.getElementById('botao-importar').classList.toggle('hidden', !(USAR_SUPABASE && temDados));
-    }
-
-    async function importarDadosDoNavegador() {
-      if (!exigirAdmin()) return;
-      const b = lerBanco();
-      const ok = await confirmar(
-        `Copiar para o Supabase os dados salvos neste navegador?\n\n` +
-        `${b.professores.length} professor(es), ${b.turmas.length} turma(s) e ${b.ausencias.length} ausência(s).\n\n` +
-        `Eles serão somados ao que já existe no Supabase. Faça isso uma vez só, para não duplicar.`);
-      if (!ok) return;
-
-      const botao = document.getElementById('botao-importar');
-      botao.disabled = true;
-      botao.textContent = 'Importando...';
-      try {
-        const r = await RepoSupabase.importarDoNavegador();
-        // Guarda uma cópia de segurança e limpa a base local (o botão some)
-        localStorage.setItem(`${STORAGE_KEY}:backup-${hojeLocalISO()}`, localStorage.getItem(STORAGE_KEY) || '');
-        localStorage.removeItem(STORAGE_KEY);
-        await recarregarStateDoBanco();
-        atualizarTela();
-        avisar(`Importação concluída: ${r.professores} professor(es), ${r.turmas} turma(s) e ${r.ausencias} ausência(s).`);
-      } catch (erro) {
-        avisar('A importação parou no meio: ' + erro.message +
-          '\n\nConfira no Supabase o que já entrou antes de tentar de novo, para não duplicar.');
-        await recarregarStateDoBanco().then(atualizarTela).catch(() => {});
-      } finally {
-        botao.disabled = false;
-        botao.textContent = '⬆️ Importar dados salvos neste navegador para o Supabase';
-        atualizarBotaoImportar();
-      }
     }
 
     /* ---------------- QUADRO GERAL DO DIA ---------------- */

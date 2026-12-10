@@ -22,8 +22,7 @@ O sistema é um único arquivo, `index.html`. Ele guarda os dados de um destes d
    const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';
    const SUPABASE_ANON_KEY = 'sua-chave-anon';
    ```
-5. **Abra o sistema.** O topo deve mostrar "🟢 Conectado ao Supabase — sincronizado em tempo real".
-6. **Dados que já estavam no navegador:** aparece o botão **"Importar dados salvos neste navegador para o Supabase"**. Clique **uma vez** em cada navegador que tiver dados; eles são copiados para o banco e a cópia local vira backup.
+5. **Abra o sistema.** Se a conexão falhar, aparece um aviso em vermelho no rodapé do menu lateral. Conectado, nenhuma mensagem aparece.
 
 ## Onde hospedar
 
