@@ -18,8 +18,25 @@
     .fc-button-primary { background-color: #0f172a !important; border: none !important; border-radius: 0.5rem !important; font-size: 0.8rem !important; }
     .fc-event { border-radius: 6px !important; padding: 3px 6px !important; font-weight: 500 !important; cursor: pointer; border: none !important; }
     .fc-daygrid-day.fc-day-today { background-color: #f8fafc !important; }
+    /* Seletor Semanal/Mensal: inativo claro, ativo escuro */
+    .fc .fc-semanal-button, .fc .fc-mensal-button { background-color: #fff !important; color: #334155 !important; border: 1px solid #e2e8f0 !important; }
+    .fc .fc-semanal-button:hover, .fc .fc-mensal-button:hover { background-color: #f1f5f9 !important; }
+    .fc .fc-semanal-button.fc-button-active, .fc .fc-mensal-button.fc-button-active { background-color: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
+    .fc .fc-today-button:disabled { opacity: 0.45; }
+    /* Clique no dia abre o quadro geral: cursor de clique e área livre na semanal */
+    .fc .fc-daygrid-day { cursor: pointer; }
+    .fc .fc-daygrid-day:hover { background-color: #f8fafc; }
+    .fc-dayGridWeek-view .fc-daygrid-day-frame { min-height: 140px; }
+    @media (max-width: 639px) {
+      .fc .fc-header-toolbar { flex-wrap: wrap; gap: 0.5rem; }
+      .fc .fc-toolbar-chunk:nth-child(2) { order: -1; width: 100%; text-align: center; }
+      .fc-toolbar-title { font-size: 1rem !important; }
+    }
     .dia-chip { user-select: none; }
     .dia-chip.ativo { background-color: #0f172a !important; color: white !important; }
+    /* Permissões: .so-admin só aparece logada como administradora; .so-visitante, só deslogada */
+    body:not(.admin) .so-admin { display: none !important; }
+    body.admin .so-visitante { display: none !important; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased p-4 md:p-8">
@@ -37,6 +54,9 @@
         <h1 class="text-xl font-bold tracking-tight text-slate-900">Escala de Corpo Docente</h1>
         <p class="text-xs text-slate-500">Clique em qualquer dia para inspecionar a disponibilidade do quadro.</p>
         <p id="indicador-conexao" class="text-[11px] font-medium mt-0.5"></p>
+        <button id="botao-importar" onclick="importarDadosDoNavegador()" class="so-admin hidden mt-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 px-2.5 py-1 rounded-md transition">
+          ⬆️ Importar dados salvos neste navegador para o Supabase
+        </button>
       </div>
       <div class="flex flex-wrap gap-2 items-center">
         <button id="badge-pendencias" onclick="abrirModalPendencias()" class="hidden bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
@@ -45,21 +65,28 @@
         <button id="badge-turmas-orfas" onclick="abrirModalTurmasOrfas()" class="hidden bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 font-semibold px-3.5 py-2 rounded-lg text-xs transition">
           ⚠️ <span id="badge-turmas-orfas-count">0</span> turma(s) sem professor
         </button>
-        <button onclick="abrirModalListaProfessores()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+        <button onclick="abrirModalListaProfessores()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
           ⚙️ Professores
         </button>
-        <button onclick="abrirModalListaTurmas()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+        <button onclick="abrirModalListaTurmas()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
           ⚙️ Turmas
         </button>
-        <button onclick="abrirModalListaAusencias()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+        <button onclick="abrirModalListaAusencias()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
           ⚙️ Ausências
         </button>
-        <button onclick="abrirModalProdutividade()" class="bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+        <button onclick="abrirModalProdutividade()" class="so-admin bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
           📊 Produtividade
         </button>
-        <button onclick="abrirModal('ausencia')" class="bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs transition shadow-sm">
+        <button onclick="abrirModal('ausencia')" class="so-admin bg-slate-900 hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs transition shadow-sm">
           + Registrar Ausência
         </button>
+        <button onclick="abrirModalLogin()" class="so-visitante bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium px-3.5 py-2 rounded-lg text-xs transition">
+          🔐 Entrar
+        </button>
+        <span class="so-admin flex items-center gap-1.5 text-[11px] text-slate-500 pl-1">
+          👤 <span id="nome-usuaria" class="font-semibold text-slate-700"></span>
+          <button onclick="sairDaConta()" class="text-slate-500 hover:text-rose-600 underline underline-offset-2">Sair</button>
+        </span>
       </div>
     </header>
 
@@ -102,9 +129,20 @@
         </div>
         <div>
           <label class="text-[11px] text-slate-500 font-medium block mb-1">Tipo de Vínculo</label>
-          <select id="prof-tipo" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+          <select id="prof-tipo" onchange="atualizarCampoCarga()" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
             <option value="Efetivo">Efetivo</option>
             <option value="Substituto">Substituto</option>
+            <option value="Horista">Horista</option>
+          </select>
+        </div>
+        <p id="prof-carga-horista" class="hidden text-[11px] text-slate-500 bg-slate-50 rounded-lg p-2.5">
+          Horista não tem carga fixa: a carga dele é a soma das aulas atribuídas (4h por turno).
+        </p>
+        <div id="prof-carga-campo">
+          <label class="text-[11px] text-slate-500 font-medium block mb-1">Carga Horária</label>
+          <select id="prof-carga" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="40">40h semanais (2 turnos/dia • 4h por turno)</option>
+            <option value="25">25h semanais (1 turno/dia • 5h por turno)</option>
           </select>
         </div>
         <button type="button" onclick="salvarProfessor()" class="w-full bg-slate-900 text-white text-xs font-medium py-2.5 rounded-lg">Salvar Professor</button>
@@ -225,6 +263,28 @@
     </div>
   </div>
 
+  <!-- MODAL: QUADRO GERAL DO DIA -->
+  <div id="modal-quadro-dia" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50" onclick="if (event.target === this) fecharModal('modal-quadro-dia')">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start border-b border-slate-100 pb-3 gap-3">
+        <div>
+          <h3 id="quadro-dia-titulo" class="text-sm font-bold text-slate-900"></h3>
+          <p id="quadro-dia-resumo" class="text-[11px] text-slate-500"></p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button onclick="navegarQuadroDia(-1)" class="w-7 h-7 rounded-md border border-slate-200 hover:bg-slate-50 text-xs text-slate-600" title="Dia anterior" aria-label="Dia anterior">‹</button>
+          <button onclick="navegarQuadroDia(1)" class="w-7 h-7 rounded-md border border-slate-200 hover:bg-slate-50 text-xs text-slate-600" title="Próximo dia" aria-label="Próximo dia">›</button>
+          <button onclick="fecharModal('modal-quadro-dia')" class="w-7 h-7 text-slate-400 hover:text-slate-600 text-sm" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+      <div id="quadro-dia-conteudo" class="space-y-4"></div>
+      <div class="pt-1 flex gap-2">
+        <button onclick="registrarAusenciaNoQuadro()" class="so-admin flex-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2.5 rounded-lg transition">+ Registrar ausência neste dia</button>
+        <button onclick="fecharModal('modal-quadro-dia')" class="border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium px-4 py-2.5 rounded-lg transition">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: LISTA TURMAS -->
   <div id="modal-lista-turmas" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
@@ -264,7 +324,8 @@
       <div class="flex justify-between items-center">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Produtividade</h3>
-          <p class="text-[11px] text-slate-500">% de dias letivos em aula, ausente e livre no período.</p>
+          <p class="text-[11px] text-slate-500">Horas em aula, ausente e livre sobre a carga horária do período.</p>
+          <p class="text-[10px] text-slate-400">40h: 4h por turno, 8h por dia • 25h: 5h por turno, 5h por dia • Horista: aulas atribuídas, 4h por turno</p>
         </div>
         <button onclick="fecharModal('modal-produtividade')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
       </div>
@@ -378,6 +439,31 @@
     </div>
   </div>
 
+  <!-- MODAL: LOGIN DAS ADMINISTRADORAS -->
+  <div id="modal-login" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Entrar como administradora</h3>
+          <p class="text-[11px] text-slate-500">Para cadastrar, editar, remover e ver a produtividade.</p>
+        </div>
+        <button onclick="fecharModal('modal-login')" class="text-slate-400 hover:text-slate-600 text-sm" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form-login" onsubmit="event.preventDefault(); entrarNaConta();" class="space-y-3">
+        <div>
+          <label for="login-email" class="text-[11px] text-slate-500 font-medium block mb-1">E-mail</label>
+          <input type="email" id="login-email" autocomplete="username" required class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+          <label for="login-senha" class="text-[11px] text-slate-500 font-medium block mb-1">Senha</label>
+          <input type="password" id="login-senha" autocomplete="current-password" required class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <p id="login-erro" class="hidden text-[11px] text-rose-600"></p>
+        <button type="submit" id="login-botao" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2.5 rounded-lg transition">Entrar</button>
+      </form>
+    </div>
+  </div>
+
   <!-- DIÁLOGO DE AVISO / CONFIRMAÇÃO (substitui alert/confirm, que alguns ambientes bloqueiam) -->
   <div id="dialogo" class="hidden fixed inset-0 bg-slate-900/40 z-[200] flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5 space-y-4">
@@ -422,32 +508,37 @@
 
     /* ==========================================================================
        CAMADA DE DADOS
-       Hoje: arrays em memória. Depois: trocar cada função aqui por uma query
-       SQLite (sql.js), mantendo a MESMA ASSINATURA.
-
-       ATUALIZADO: por ora os dados ficam no localStorage do navegador — ver o
-       bloco "PERSISTÊNCIA: localStorage" abaixo. (schema-supabase.sql fica
-       guardado para quando a conexão com o Supabase for criada.)
-
-       Schema alvo (SQLite):
-         professores(id INTEGER PK, nome TEXT, disciplina TEXT, tipo TEXT)
-         turmas(id INTEGER PK, nome TEXT, turno TEXT, sala TEXT,
-                professor_id INTEGER FK, dias_semana TEXT)  -- ex: "1,3,5"
-         ausencias(id INTEGER PK, professor_id INTEGER FK,
-                    data_inicio TEXT, data_fim TEXT, turno TEXT,
-                    tipo TEXT, substituto_id INTEGER FK NULL)
+       O app lê tudo de `state` (síncrono) e grava pelo objeto DB (assíncrono).
+       Quem guarda os dados é o repositório escolhido automaticamente:
+         - Supabase, se SUPABASE_URL e SUPABASE_ANON_KEY estiverem preenchidos
+           (tabelas em supabase/schema.sql);
+         - senão, o localStorage deste navegador.
+       Os dois repositórios têm as mesmas funções e devolvem os dados no
+       formato do app (ids como texto, campos em camelCase).
        ========================================================================== */
 
     const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     const TURNOS_TURMA = ['Manhã', 'Tarde', 'Noite'];
 
-    // Populado a partir do localStorage em recarregarStateDoBanco() — não editar direto.
+    // Populado em recarregarStateDoBanco() — não editar direto.
     const state = { professores: [], turmas: [], ausencias: [] };
 
-    /* ---------------- PERSISTÊNCIA: localStorage (navegador) ----------------
-       Os dados ficam salvos só no navegador de quem está usando (cada pessoa /
-       navegador tem a sua própria base). Para voltar ao Supabase depois, basta
-       reimplementar as funções do objeto DB mantendo as mesmas assinaturas. */
+    /* ---------------- CONFIGURAÇÃO DO SUPABASE ----------------
+       Preencha com os dados do projeto (Supabase > Project Settings > API):
+         SUPABASE_URL      → Project URL (ex.: 'https://abcdefgh.supabase.co')
+         SUPABASE_ANON_KEY → chave "anon" / "publishable"
+       A anon key é pública por natureza: quem protege os dados são as policies
+       de RLS do supabase/schema.sql. NUNCA coloque aqui a chave service_role.
+       Deixe vazio para guardar os dados só no navegador. */
+
+    const SUPABASE_URL = 'https://armdeeyeexcrrrxciyoe.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_kcODM-qKkl0ygPkyi_PDjQ_p2qfzB0D';
+
+    // Versão 2 mais recente: as chaves novas (sb_publishable_...) pedem a biblioteca atualizada
+    const SUPABASE_JS_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+    const USAR_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+    /* ---------------- REPOSITÓRIO LOCAL (localStorage) ---------------- */
 
     const STORAGE_KEY = 'escala-docente:v1';
 
@@ -471,18 +562,403 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(banco));
     }
 
-    // Lê, aplica a mudança e grava; depois recarrega o state ordenado.
-    async function alterarBanco(mutacao, msgErro) {
-      try {
-        const banco = lerBanco();
-        mutacao(banco, () => String(banco.proximoId++));
-        gravarBanco(banco);
-      } catch (erro) {
-        avisar(msgErro + ': ' + erro.message);
-        throw erro;
-      }
-      await recarregarStateDoBanco();
+    // Lê, aplica a mudança e grava (ids novos vêm de proximoId)
+    function alterarLocal(mutacao) {
+      const banco = lerBanco();
+      mutacao(banco, () => String(banco.proximoId++));
+      gravarBanco(banco);
     }
+
+    const RepoLocal = {
+      async iniciar() {
+        try {
+          const chaveTeste = STORAGE_KEY + ':teste';
+          localStorage.setItem(chaveTeste, '1');
+          localStorage.removeItem(chaveTeste);
+        } catch (e) {
+          throw new Error('Este navegador não permite salvar dados localmente (modo privado ou bloqueio de armazenamento).');
+        }
+      },
+
+      async carregar() {
+        const b = lerBanco();
+        return { professores: b.professores, turmas: b.turmas, ausencias: b.ausencias };
+      },
+
+      async salvarProfessor(dados) {
+        alterarLocal((banco, novoId) => {
+          const corpo = { nome: dados.nome, disc: dados.disc || '', tipo: dados.tipo, carga: dados.carga === 25 ? 25 : 40 };
+          if (dados.id) {
+            const p = banco.professores.find(x => x.id === dados.id);
+            if (!p) throw new Error('professor não encontrado');
+            Object.assign(p, corpo);
+          } else {
+            banco.professores.push({ id: novoId(), ...corpo });
+          }
+        });
+      },
+
+      // Mesma cascata das FKs do schema: turma vira órfã, ausência do
+      // ausente é removida, referência de substituto vira null.
+      async excluirProfessor(id) {
+        alterarLocal((banco) => {
+          banco.professores = banco.professores.filter(p => p.id !== id);
+          banco.turmas.forEach(t => { if (t.professorId === id) t.professorId = ''; });
+          banco.ausencias = banco.ausencias.filter(a => a.professorId !== id);
+          banco.ausencias.forEach(a => { if (a.substitutoId === id) a.substitutoId = null; });
+        });
+      },
+
+      async salvarTurma(dados) {
+        alterarLocal((banco, novoId) => {
+          if (dados.id) {
+            const t = banco.turmas.find(x => x.id === dados.id);
+            if (!t) throw new Error('turma não encontrada');
+            ['nome', 'turno', 'sala', 'professorId', 'dataInicio', 'dataFim'].forEach(c => {
+              if (dados[c] !== undefined) t[c] = dados[c];
+            });
+            if (dados.dias !== undefined) t.dias = [...dados.dias];
+            t.professorId = t.professorId || '';
+          } else {
+            banco.turmas.push({
+              id: novoId(), nome: dados.nome, turno: dados.turno, sala: dados.sala || '',
+              professorId: dados.professorId || '', dias: [...(dados.dias || [])],
+              dataInicio: dados.dataInicio, dataFim: dados.dataFim
+            });
+          }
+        });
+      },
+
+      async excluirTurma(id) {
+        alterarLocal((banco) => { banco.turmas = banco.turmas.filter(t => t.id !== id); });
+      },
+
+      async salvarAusencia(dados) {
+        alterarLocal((banco, novoId) => {
+          banco.ausencias.push({
+            id: novoId(), professorId: dados.professorId,
+            dataInicio: dados.dataInicio, dataFim: dados.dataFim,
+            turno: dados.turno, tipo: dados.tipo, substitutoId: dados.substitutoId || null
+          });
+        });
+      },
+
+      async atualizarAusencia(id, dados) {
+        alterarLocal((banco) => {
+          const a = banco.ausencias.find(x => x.id === id);
+          if (!a) throw new Error('ausência não encontrada');
+          ['dataInicio', 'dataFim', 'turno', 'tipo', 'substitutoId'].forEach(c => {
+            if (dados[c] !== undefined) a[c] = dados[c];
+          });
+          a.substitutoId = a.substitutoId || null;
+        });
+      },
+
+      async excluirAusencia(id) {
+        alterarLocal((banco) => { banco.ausencias = banco.ausencias.filter(a => a.id !== id); });
+      }
+    };
+
+    /* ---------------- REPOSITÓRIO SUPABASE ---------------- */
+
+    let sb = null; // cliente supabase-js, criado em RepoSupabase.iniciar()
+
+    function carregarScript(src) {
+      return new Promise((ok, falha) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = ok;
+        s.onerror = () => falha(new Error('não foi possível carregar a biblioteca do Supabase'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // Resposta do supabase-js: lança o erro do banco, senão devolve os dados
+    function checar({ data, error }) {
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    const idOuNull = (v) => (v ? Number(v) : null);
+
+    // Linha do banco (snake_case) → formato do app
+    const doBanco = {
+      professor: (r) => ({ id: String(r.id), nome: r.nome, disc: r.disciplina || '', tipo: r.tipo, carga: r.carga }),
+      turma: (r) => ({
+        id: String(r.id), nome: r.nome, turno: r.turno, sala: r.sala || '',
+        professorId: r.professor_id ? String(r.professor_id) : '',
+        dias: (r.dias_semana || []).map(Number),
+        dataInicio: r.data_inicio, dataFim: r.data_fim
+      }),
+      ausencia: (r) => ({
+        id: String(r.id), professorId: String(r.professor_id),
+        dataInicio: r.data_inicio, dataFim: r.data_fim, turno: r.turno, tipo: r.tipo,
+        substitutoId: r.substituto_id ? String(r.substituto_id) : null
+      })
+    };
+
+    // Formato do app → colunas do banco (só os campos informados, para updates parciais)
+    const paraBanco = {
+      professor: (d) => ({ nome: d.nome, disciplina: d.disc || null, tipo: d.tipo, carga: d.carga === 25 ? 25 : 40 }),
+      turma: (d) => {
+        const c = {};
+        if (d.nome !== undefined) c.nome = d.nome;
+        if (d.turno !== undefined) c.turno = d.turno;
+        if (d.sala !== undefined) c.sala = d.sala || null;
+        if (d.professorId !== undefined) c.professor_id = idOuNull(d.professorId);
+        if (d.dias !== undefined) c.dias_semana = d.dias;
+        if (d.dataInicio !== undefined) c.data_inicio = d.dataInicio;
+        if (d.dataFim !== undefined) c.data_fim = d.dataFim;
+        return c;
+      },
+      ausencia: (d) => {
+        const c = {};
+        if (d.professorId !== undefined) c.professor_id = idOuNull(d.professorId);
+        if (d.dataInicio !== undefined) c.data_inicio = d.dataInicio;
+        if (d.dataFim !== undefined) c.data_fim = d.dataFim;
+        if (d.turno !== undefined) c.turno = d.turno;
+        if (d.tipo !== undefined) c.tipo = d.tipo;
+        if (d.substitutoId !== undefined) c.substituto_id = idOuNull(d.substitutoId);
+        return c;
+      }
+    };
+
+    const RepoSupabase = {
+      async iniciar() {
+        if (!window.supabase) await carregarScript(SUPABASE_JS_URL);
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      },
+
+      async carregar() {
+        const [p, t, a] = await Promise.all([
+          sb.from('professores').select('*'),
+          sb.from('turmas').select('*'),
+          sb.from('ausencias').select('*')
+        ]);
+        return {
+          professores: checar(p).map(doBanco.professor),
+          turmas: checar(t).map(doBanco.turma),
+          ausencias: checar(a).map(doBanco.ausencia)
+        };
+      },
+
+      async salvarProfessor(dados) {
+        const corpo = paraBanco.professor(dados);
+        checar(dados.id
+          ? await sb.from('professores').update(corpo).eq('id', dados.id)
+          : await sb.from('professores').insert(corpo));
+      },
+
+      // A cascata (turmas órfãs, ausências removidas, substituto nulo) é feita pelas FKs
+      async excluirProfessor(id) {
+        checar(await sb.from('professores').delete().eq('id', id));
+      },
+
+      async salvarTurma(dados) {
+        const corpo = paraBanco.turma(dados);
+        checar(dados.id
+          ? await sb.from('turmas').update(corpo).eq('id', dados.id)
+          : await sb.from('turmas').insert(corpo));
+      },
+
+      async excluirTurma(id) {
+        checar(await sb.from('turmas').delete().eq('id', id));
+      },
+
+      async salvarAusencia(dados) {
+        checar(await sb.from('ausencias').insert(paraBanco.ausencia({ ...dados, substitutoId: dados.substitutoId || null })));
+      },
+
+      async atualizarAusencia(id, dados) {
+        checar(await sb.from('ausencias').update(paraBanco.ausencia(dados)).eq('id', id));
+      },
+
+      async excluirAusencia(id) {
+        checar(await sb.from('ausencias').delete().eq('id', id));
+      },
+
+      // Tempo real: chama aoMudar quando qualquer pessoa altera alguma tabela
+      assinarMudancas(aoMudar) {
+        let espera;
+        const disparar = () => { clearTimeout(espera); espera = setTimeout(aoMudar, 300); };
+        const canal = sb.channel('escala-docente');
+        ['professores', 'turmas', 'ausencias'].forEach(tabela =>
+          canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, disparar));
+        canal.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            atualizarIndicadorConexao('ok', '🟢 Conectado ao Supabase — sincronizado em tempo real');
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            atualizarIndicadorConexao('erro', '🟠 Conectado ao Supabase, sem tempo real (recarregue para ver mudanças de outras pessoas)');
+          }
+        });
+      },
+
+      // Copia os dados salvos neste navegador para o Supabase, refazendo os ids
+      async importarDoNavegador() {
+        const b = lerBanco();
+        const ids = new Map(); // id local do professor → id no Supabase
+        const linha = async (tabela, corpo) =>
+          checar(await sb.from(tabela).insert(corpo).select('id').single()).id;
+
+        for (const p of b.professores) {
+          ids.set(p.id, String(await linha('professores', paraBanco.professor(p))));
+        }
+        for (const t of b.turmas) {
+          await linha('turmas', paraBanco.turma({ ...t, id: undefined, professorId: ids.get(t.professorId) || '' }));
+        }
+        let ausencias = 0;
+        for (const a of b.ausencias) {
+          if (!ids.has(a.professorId)) continue;
+          await linha('ausencias', paraBanco.ausencia({
+            ...a, professorId: ids.get(a.professorId), substitutoId: ids.get(a.substitutoId) || null
+          }));
+          ausencias++;
+        }
+        return { professores: b.professores.length, turmas: b.turmas.length, ausencias };
+      }
+    };
+
+    const Repo = USAR_SUPABASE ? RepoSupabase : RepoLocal;
+
+    /* ==========================================================================
+       LOGIN DAS ADMINISTRADORAS
+       Só administradoras cadastram, editam, removem e veem a Produtividade.
+       Quem não está logado só consulta a escala.
+         - Supabase: login real pelo Supabase Auth; o banco só aceita gravação
+           de quem tem app_metadata.role = 'admin' (supabase/usuarios_admin.sql).
+         - Navegador (sem Supabase): a conferência da senha é feita na própria
+           página, então serve só para separar as telas, NÃO protege os dados.
+       ========================================================================== */
+
+    // Usadas só no modo navegador (sem Supabase). No Supabase as contas ficam no Supabase Auth.
+    // senhaHash = SHA-256 da senha, em hexadecimal. Vazio = login desativado neste modo.
+    // O repositório é público: não use aqui a mesma senha do Supabase.
+    // Para gerar no console do navegador: await sha256('sua-senha')
+    const ADMINS_LOCAIS = [
+      { nome: 'Rosileia', email: 'rosileia@example.com', senhaHash: '' },
+      { nome: 'Adriele',  email: 'adriele@example.com',  senhaHash: '' }
+    ];
+    const CHAVE_SESSAO = 'escala-docente:sessao';
+
+    let usuariaAtual = null; // { nome, email } quando há administradora logada
+
+    function ehAdmin() { return !!usuariaAtual; }
+
+    async function sha256(texto) {
+      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+      return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Converte o usuário do Supabase Auth em usuária do app (só se for admin)
+    function usuariaDoSupabase(user) {
+      if (!user || user.app_metadata?.role !== 'admin') return null;
+      return { nome: user.user_metadata?.nome || user.email, email: user.email };
+    }
+
+    const Auth = {
+      async iniciar() {
+        if (USAR_SUPABASE) {
+          const { data } = await sb.auth.getSession();
+          usuariaAtual = usuariaDoSupabase(data.session?.user);
+          // Sessão expirada ou encerrada em outra aba
+          sb.auth.onAuthStateChange((_evento, sessao) => {
+            const nova = usuariaDoSupabase(sessao?.user);
+            if (nova?.email !== usuariaAtual?.email) { usuariaAtual = nova; aplicarPermissoes(); }
+          });
+        } else {
+          let email = null;
+          try { email = localStorage.getItem(CHAVE_SESSAO); } catch (e) { /* sem armazenamento */ }
+          const admin = ADMINS_LOCAIS.find(a => a.email === email);
+          usuariaAtual = admin ? { nome: admin.nome, email: admin.email } : null;
+        }
+      },
+
+      async entrar(email, senha) {
+        email = email.trim().toLowerCase();
+        if (USAR_SUPABASE) {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+          if (error) {
+            const msg = error.message || '';
+            if (/invalid login credentials/i.test(msg)) throw new Error('E-mail ou senha incorretos (ou a conta ainda não foi criada no Supabase).');
+            if (/email not confirmed/i.test(msg)) throw new Error('Esta conta ainda não teve o e-mail confirmado no Supabase.');
+            throw new Error('Não foi possível entrar: ' + msg);
+          }
+          const usuaria = usuariaDoSupabase(data.user);
+          if (!usuaria) {
+            await sb.auth.signOut();
+            throw new Error('Esta conta não é de administradora.');
+          }
+          usuariaAtual = usuaria;
+        } else {
+          const admin = ADMINS_LOCAIS.find(a => a.email === email);
+          if (!admin || !admin.senhaHash || admin.senhaHash !== await sha256(senha)) throw new Error('E-mail ou senha incorretos.');
+          usuariaAtual = { nome: admin.nome, email: admin.email };
+          try { localStorage.setItem(CHAVE_SESSAO, admin.email); } catch (e) { /* sem armazenamento */ }
+        }
+      },
+
+      async sair() {
+        if (USAR_SUPABASE) await sb.auth.signOut();
+        else { try { localStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* sem armazenamento */ } }
+        usuariaAtual = null;
+      }
+    };
+
+    // Modais que só administradoras usam: fecham ao sair da conta
+    const MODAIS_ADMIN = ['modal', 'modal-lista', 'modal-turma', 'modal-lista-turmas',
+      'modal-produtividade', 'modal-lista-ausencias', 'modal-editar-ausencia'];
+
+    // Mostra/esconde o que depende de permissão e redesenha listas abertas
+    function aplicarPermissoes() {
+      document.body.classList.toggle('admin', ehAdmin());
+      document.getElementById('nome-usuaria').textContent = usuariaAtual ? usuariaAtual.nome : '';
+      if (!ehAdmin()) MODAIS_ADMIN.forEach(fecharModal);
+      const aberto = (id) => !document.getElementById(id).classList.contains('hidden');
+      if (aberto('modal-pendencias')) abrirModalPendencias();
+      if (aberto('modal-turmas-orfas')) abrirModalTurmasOrfas();
+      if (aberto('modal-quadro-dia') && quadroDiaAtual) abrirQuadroDia(quadroDiaAtual);
+    }
+
+    // Use no começo de toda ação de administradora: sem login, abre a tela de entrar
+    function exigirAdmin() {
+      if (ehAdmin()) return true;
+      abrirModalLogin();
+      return false;
+    }
+
+    function abrirModalLogin() {
+      document.getElementById('login-erro').classList.add('hidden');
+      document.getElementById('login-senha').value = '';
+      document.getElementById('modal-login').classList.remove('hidden');
+      document.getElementById('login-email').focus();
+    }
+
+    async function entrarNaConta() {
+      const botao = document.getElementById('login-botao');
+      const erro = document.getElementById('login-erro');
+      erro.classList.add('hidden');
+      botao.disabled = true;
+      botao.textContent = 'Entrando...';
+      try {
+        await Auth.entrar(document.getElementById('login-email').value, document.getElementById('login-senha').value);
+        fecharModal('modal-login');
+        aplicarPermissoes();
+      } catch (e) {
+        erro.textContent = e.message;
+        erro.classList.remove('hidden');
+      } finally {
+        botao.disabled = false;
+        botao.textContent = 'Entrar';
+        document.getElementById('login-senha').value = '';
+      }
+    }
+
+    async function sairDaConta() {
+      try { await Auth.sair(); } catch (e) { usuariaAtual = null; }
+      aplicarPermissoes();
+    }
+
+    /* ---------------- CARGA E GRAVAÇÃO ---------------- */
 
     function atualizarIndicadorConexao(status, mensagem) {
       const el = document.getElementById('indicador-conexao');
@@ -492,24 +968,54 @@
     }
 
     async function recarregarStateDoBanco() {
-      const banco = lerBanco();
+      const dados = await Repo.carregar();
       const porCampo = (campo) => (a, b) => (a[campo] || '').localeCompare(b[campo] || '', 'pt-BR');
-      state.professores = banco.professores.map(p => ({ ...p })).sort(porCampo('nome'));
-      state.turmas = banco.turmas.map(t => ({ ...t, dias: [...(t.dias || [])] })).sort(porCampo('nome'));
-      state.ausencias = banco.ausencias.map(a => ({ ...a })).sort(porCampo('dataInicio'));
+      state.professores = dados.professores.map(p => ({ ...p })).sort(porCampo('nome'));
+      state.turmas = dados.turmas.map(t => ({ ...t, dias: [...(t.dias || [])] })).sort(porCampo('nome'));
+      state.ausencias = dados.ausencias.map(a => ({ ...a })).sort(porCampo('dataInicio'));
+    }
+
+    // Executa a gravação, avisa em caso de erro e recarrega o state
+    async function gravar(operacao, msgErro) {
+      if (!ehAdmin()) {
+        abrirModalLogin();
+        throw new Error('somente administradoras podem alterar dados');
+      }
+      try {
+        await operacao();
+      } catch (erro) {
+        avisar(msgErro + ': ' + erro.message);
+        throw erro;
+      }
+      try {
+        await recarregarStateDoBanco();
+      } catch (erro) {
+        avisar('Os dados foram salvos, mas não deu para recarregar a tela: ' + erro.message);
+        throw erro;
+      }
     }
 
     async function inicializarBanco() {
-      try {
-        const chaveTeste = STORAGE_KEY + ':teste';
-        localStorage.setItem(chaveTeste, '1');
-        localStorage.removeItem(chaveTeste);
-      } catch (e) {
-        atualizarIndicadorConexao('erro', '🔴 Armazenamento do navegador indisponível');
-        throw new Error('Este navegador não permite salvar dados localmente (modo privado ou bloqueio de armazenamento).');
+      if (USAR_SUPABASE) {
+        atualizarIndicadorConexao('carregando', '🔄 Conectando ao Supabase...');
+        try {
+          await Repo.iniciar();
+          await recarregarStateDoBanco();
+        } catch (erro) {
+          atualizarIndicadorConexao('erro', '🔴 Falha ao conectar ao Supabase');
+          throw new Error(`Não foi possível conectar ao Supabase (${erro.message}). Confira SUPABASE_URL e SUPABASE_ANON_KEY no index.html e se o supabase/schema.sql foi executado.`);
+        }
+        atualizarIndicadorConexao('ok', '🟢 Conectado ao Supabase');
+      } else {
+        try {
+          await Repo.iniciar();
+        } catch (erro) {
+          atualizarIndicadorConexao('erro', '🔴 Armazenamento do navegador indisponível');
+          throw erro;
+        }
+        await recarregarStateDoBanco();
+        atualizarIndicadorConexao('ok', '💾 Dados salvos neste navegador');
       }
-      await recarregarStateDoBanco();
-      atualizarIndicadorConexao('ok', '💾 Dados salvos neste navegador');
     }
 
     /* ---------------- HELPERS DE DATA (fuso local, nunca UTC) ---------------- */
@@ -540,6 +1046,33 @@
       return turma.dias.includes(diaSemana) &&
         (!turma.dataInicio || turma.dataInicio <= dataISO) &&
         (!turma.dataFim || dataISO <= turma.dataFim);
+    }
+
+    /* ---------------- CARGA HORÁRIA ----------------
+       40h: 2 turnos por dia × 4h = 8h/dia (40h na semana de 5 dias)
+       25h: 1 turno por dia  × 5h = 5h/dia (25h na semana de 5 dias)
+       Professor cadastrado antes deste campo existir conta como 40h. */
+
+    // Horista: sem carga fixa — a carga é a soma dos turnos com aula atribuída (4h cada).
+    const HORAS_POR_TURNO_HORISTA = 4;
+
+    function ehHorista(prof) {
+      return !!prof && prof.tipo === 'Horista';
+    }
+
+    function cargaDoProfessor(prof) {
+      return prof && Number(prof.carga) === 25 ? 25 : 40;
+    }
+
+    function rotuloCarga(prof) {
+      return ehHorista(prof) ? 'por aula' : `${cargaDoProfessor(prof)}h`;
+    }
+
+    function regraCarga(prof) {
+      if (ehHorista(prof)) return { horista: true, horasPorTurno: HORAS_POR_TURNO_HORISTA, horasPorDia: null };
+      return cargaDoProfessor(prof) === 25
+        ? { horasPorTurno: 5, turnosPorDia: 1, horasPorDia: 5 }
+        : { horasPorTurno: 4, turnosPorDia: 2, horasPorDia: 8 };
     }
 
     /* ---------------- FERIADOS NACIONAIS (BR) ---------------- */
@@ -590,84 +1123,21 @@
       // Professores
       listarProfessores: () => state.professores,
       getProfessor: (id) => state.professores.find(p => p.id === id),
-      salvarProfessor: async (dados) => {
-        await alterarBanco((banco, novoId) => {
-          const corpo = { nome: dados.nome, disc: dados.disc || '', tipo: dados.tipo };
-          if (dados.id) {
-            const p = banco.professores.find(x => x.id === dados.id);
-            if (!p) throw new Error('professor não encontrado');
-            Object.assign(p, corpo);
-          } else {
-            banco.professores.push({ id: novoId(), ...corpo });
-          }
-        }, 'Erro ao salvar professor');
-      },
-      excluirProfessor: async (id) => {
-        // Mesma cascata das FKs do schema: turma vira órfã, ausência do
-        // ausente é removida, referência de substituto vira null.
-        await alterarBanco((banco) => {
-          banco.professores = banco.professores.filter(p => p.id !== id);
-          banco.turmas.forEach(t => { if (t.professorId === id) t.professorId = ''; });
-          banco.ausencias = banco.ausencias.filter(a => a.professorId !== id);
-          banco.ausencias.forEach(a => { if (a.substitutoId === id) a.substitutoId = null; });
-        }, 'Erro ao excluir professor');
-      },
+      salvarProfessor: (dados) => gravar(() => Repo.salvarProfessor(dados), 'Erro ao salvar professor'),
+      excluirProfessor: (id) => gravar(() => Repo.excluirProfessor(id), 'Erro ao excluir professor'),
 
       // Turmas
       listarTurmas: () => state.turmas,
       getTurma: (id) => state.turmas.find(t => t.id === id),
-      salvarTurma: async (dados) => {
-        await alterarBanco((banco, novoId) => {
-          if (dados.id) {
-            const t = banco.turmas.find(x => x.id === dados.id);
-            if (!t) throw new Error('turma não encontrada');
-            ['nome', 'turno', 'sala', 'professorId', 'dataInicio', 'dataFim'].forEach(c => {
-              if (dados[c] !== undefined) t[c] = dados[c];
-            });
-            if (dados.dias !== undefined) t.dias = [...dados.dias];
-            t.professorId = t.professorId || '';
-          } else {
-            banco.turmas.push({
-              id: novoId(), nome: dados.nome, turno: dados.turno, sala: dados.sala || '',
-              professorId: dados.professorId || '', dias: [...(dados.dias || [])],
-              dataInicio: dados.dataInicio, dataFim: dados.dataFim
-            });
-          }
-        }, 'Erro ao salvar turma');
-      },
-      excluirTurma: async (id) => {
-        await alterarBanco((banco) => {
-          banco.turmas = banco.turmas.filter(t => t.id !== id);
-        }, 'Erro ao excluir turma');
-      },
+      salvarTurma: (dados) => gravar(() => Repo.salvarTurma(dados), 'Erro ao salvar turma'),
+      excluirTurma: (id) => gravar(() => Repo.excluirTurma(id), 'Erro ao excluir turma'),
 
       // Ausências
       listarAusencias: () => state.ausencias,
       getAusencia: (id) => state.ausencias.find(a => a.id === id),
-      salvarAusencia: async (dados) => {
-        await alterarBanco((banco, novoId) => {
-          banco.ausencias.push({
-            id: novoId(), professorId: dados.professorId,
-            dataInicio: dados.dataInicio, dataFim: dados.dataFim,
-            turno: dados.turno, tipo: dados.tipo, substitutoId: dados.substitutoId || null
-          });
-        }, 'Erro ao registrar ausência');
-      },
-      atualizarAusencia: async (id, dados) => {
-        await alterarBanco((banco) => {
-          const a = banco.ausencias.find(x => x.id === id);
-          if (!a) throw new Error('ausência não encontrada');
-          ['dataInicio', 'dataFim', 'turno', 'tipo', 'substitutoId'].forEach(c => {
-            if (dados[c] !== undefined) a[c] = dados[c];
-          });
-          a.substitutoId = a.substitutoId || null;
-        }, 'Erro ao atualizar ausência');
-      },
-      excluirAusencia: async (id) => {
-        await alterarBanco((banco) => {
-          banco.ausencias = banco.ausencias.filter(a => a.id !== id);
-        }, 'Erro ao excluir ausência');
-      },
+      salvarAusencia: (dados) => gravar(() => Repo.salvarAusencia(dados), 'Erro ao registrar ausência'),
+      atualizarAusencia: (id, dados) => gravar(() => Repo.atualizarAusencia(id, dados), 'Erro ao atualizar ausência'),
+      excluirAusencia: (id) => gravar(() => Repo.excluirAusencia(id), 'Erro ao excluir ausência'),
 
       // true se já existe ausência do mesmo professor com período/turno sobrepostos
       existeConflitoAusencia: (professorId, dataInicio, dataFim, turno, ignorarId = null) => {
@@ -703,34 +1173,74 @@
         return false;
       },
 
-      // % de dias letivos (seg-sex, sem feriado) que o professor passou em aula,
-      // ausente/folga (qualquer ausência registrada no dia) ou livre, num período.
-      // Classificação é por dia inteiro, não por turno — simplificação proposital
-      // pra manter o relatório legível.
+      // Produtividade em HORAS, proporcional à carga do professor (ver regraCarga):
+      // cada dia letivo (seg-sex, sem feriado) vale 8h para 40h e 5h para 25h.
+      // Em aula = turnos com turma própria ativa (ou substituindo alguém) × horas por turno.
+      // Ausente = turnos da ausência × horas por turno ("Dia todo" = o dia inteiro),
+      //   mesmo que o professor não tivesse aula nesse turno (a gestão pode lançar falta assim).
+      // Livre = o que sobra da carga do dia.
+      // Horas extras (estimativa) = horas em aula que passam de 100% da carga do período;
+      //   ausência nunca gera hora extra.
+      // Horista: a carga do dia é a soma dos turnos com aula própria atribuída (4h cada),
+      //   então não há horas "livres"; substituições entram como horas além das aulas dele.
       calcularProdutividade: (professorId, dataInicio, dataFim) => {
-        let diasLetivos = 0, diasAula = 0, diasAusente = 0, diasLivre = 0;
+        const prof = DB.getProfessor(professorId);
+        const regra = regraCarga(prof);
+        const { horasPorTurno } = regra;
+        let diasLetivos = 0, horasContrato = 0, horasAula = 0, horasAusente = 0, horasLivre = 0;
         let cursor = dataInicio;
         while (cursor <= dataFim) {
           const diaSemana = new Date(cursor + 'T00:00:00').getDay();
           if (diaSemana !== 0 && diaSemana !== 6 && !DB.getFeriado(cursor)) {
             diasLetivos++;
-            const temAusencia = state.ausencias.some(a =>
-              a.professorId === professorId && a.dataInicio <= cursor && cursor <= a.dataFim
+            const ausenciasDia = state.ausencias.filter(a => a.dataInicio <= cursor && cursor <= a.dataFim);
+
+            const turnosAusentes = new Set();
+            let diaTodoAusente = false;
+            ausenciasDia.filter(a => a.professorId === professorId).forEach(a => {
+              if (a.turno === 'Dia todo') { diaTodoAusente = true; TURNOS_TURMA.forEach(t => turnosAusentes.add(t)); }
+              else turnosAusentes.add(a.turno);
+            });
+
+            const turnosProprios = new Set(
+              state.turmas
+                .filter(t => t.professorId === professorId && turmaAtivaEm(t, cursor, diaSemana))
+                .map(t => t.turno)
             );
-            if (temAusencia) {
-              diasAusente++;
+            const turnosAula = new Set([...turnosProprios].filter(t => !turnosAusentes.has(t)));
+
+            // Cobrindo a turma de um colega ausente também é hora em aula
+            ausenciasDia.filter(a => a.substitutoId === professorId).forEach(a => {
+              state.turmas
+                .filter(t => t.professorId === a.professorId && turmaAtivaEm(t, cursor, diaSemana) &&
+                  (a.turno === 'Dia todo' || t.turno === a.turno))
+                .forEach(t => { if (!turnosAusentes.has(t.turno)) turnosAula.add(t.turno); });
+            });
+
+            const hAula = turnosAula.size * horasPorTurno;
+            let horasDia, hAusente;
+            if (regra.horista) {
+              horasDia = turnosProprios.size * horasPorTurno;
+              // falta lançada em dia/turno sem aula também conta (mín. um turno no "Dia todo")
+              hAusente = diaTodoAusente ? Math.max(horasDia, horasPorTurno) : turnosAusentes.size * horasPorTurno;
             } else {
-              const temTurma = state.turmas.some(t => t.professorId === professorId && turmaAtivaEm(t, cursor, diaSemana));
-              if (temTurma) diasAula++;
-              else diasLivre++;
+              horasDia = regra.horasPorDia;
+              hAusente = diaTodoAusente ? horasDia : Math.min(turnosAusentes.size * horasPorTurno, horasDia);
             }
+            horasContrato += horasDia;
+            horasAula += hAula;
+            horasAusente += hAusente;
+            horasLivre += Math.max(0, horasDia - hAula - hAusente);
           }
           cursor = addDiasISO(cursor, 1);
         }
-        const pct = (n) => diasLetivos ? Math.round((n / diasLetivos) * 1000) / 10 : 0;
+        const horasExtra = Math.max(0, horasAula - horasContrato);
+        const pct = (n) => horasContrato ? Math.round((n / horasContrato) * 1000) / 10 : 0;
         return {
-          diasLetivos, diasAula, diasAusente, diasLivre,
-          pctAula: pct(diasAula), pctAusente: pct(diasAusente), pctLivre: pct(diasLivre)
+          horista: !!regra.horista, rotulo: rotuloCarga(prof),
+          carga: cargaDoProfessor(prof), diasLetivos, horasContrato,
+          horasAula, horasAusente, horasLivre, horasExtra,
+          pctAula: pct(horasAula), pctAusente: pct(horasAusente), pctLivre: pct(horasLivre)
         };
       },
 
@@ -811,14 +1321,12 @@
               turmaAtivaEm(t, dataISO, diaSemana) &&
               (a.turno === 'Dia todo' || t.turno === a.turno)
             );
-            if (turmasCobertas.length) {
-              turmasCobertas.forEach(t => emAula.push({
-                prof: sub,
-                turma: `substituindo ${profAusente ? profAusente.nome : '—'} - ${t.nome} (${t.turno})`
-              }));
-            } else {
-              emAula.push({ prof: sub, turma: `substituindo ${profAusente ? profAusente.nome : '—'} (${a.turno})` });
-            }
+            // Só conta como "em aula" se houver turma ativa a cobrir nesse dia
+            // (respeita dias da semana e o período início/fim da turma).
+            turmasCobertas.forEach(t => emAula.push({
+              prof: sub,
+              turma: `substituindo ${profAusente ? profAusente.nome : '—'} - ${t.nome} (${t.turno})`
+            }));
           });
         }
 
@@ -842,9 +1350,17 @@
       } catch (erro) {
         console.error(erro);
         document.getElementById('overlay-carregando').innerHTML =
-          '<p class="text-sm text-rose-600 font-medium px-6 text-center">Não foi possível carregar os dados salvos no navegador.<br><span class="text-xs text-slate-400">' + erro.message + '</span></p>';
+          '<p class="text-sm text-rose-600 font-medium px-6 text-center">Não foi possível carregar os dados.<br><span class="text-xs text-slate-400">' + esc(erro.message) + '</span></p>';
         return;
       }
+
+      try {
+        await Auth.iniciar();
+      } catch (erro) {
+        console.error('Falha ao recuperar o login', erro);
+        usuariaAtual = null;
+      }
+      aplicarPermissoes();
 
       document.getElementById('aus-inicio').value = dataSelecionadaAtual;
       document.getElementById('aus-fim').value = dataSelecionadaAtual;
@@ -853,32 +1369,68 @@
 
       const ehMobile = () => window.innerWidth < 640; // breakpoint 'sm' do Tailwind
 
+      // Visão escolhida pelo usuário ('semanal' | 'mensal'), lembrada no navegador.
+      // A semanal vira lista no celular, onde a grade de 7 colunas fica ilegível.
+      const CHAVE_VISAO = 'escala-docente:visao';
+      let visaoEscolhida;
+      try { visaoEscolhida = localStorage.getItem(CHAVE_VISAO); } catch (e) { /* sem armazenamento */ }
+      if (visaoEscolhida !== 'semanal' && visaoEscolhida !== 'mensal') {
+        visaoEscolhida = 'semanal'; // padrão
+      }
+      const tipoDaVisao = (v) => v === 'mensal' ? 'dayGridMonth' : (ehMobile() ? 'listWeek' : 'dayGridWeek');
+      const marcarBotaoVisao = () => {
+        document.querySelectorAll('.fc-semanal-button, .fc-mensal-button').forEach(b => {
+          const ativo = b.classList.contains(`fc-${visaoEscolhida}-button`);
+          b.classList.toggle('fc-button-active', ativo);
+          b.setAttribute('aria-pressed', ativo);
+        });
+      };
+      const trocarVisao = (v) => {
+        visaoEscolhida = v;
+        try { localStorage.setItem(CHAVE_VISAO, v); } catch (e) { /* sem armazenamento */ }
+        calendar.changeView(tipoDaVisao(v));
+        marcarBotaoVisao();
+      };
+
       calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
-        initialView: ehMobile() ? 'listWeek' : 'dayGridMonth',
+        initialView: tipoDaVisao(visaoEscolhida),
         locale: 'pt-br',
-        headerToolbar: { left: 'title', right: 'prev,next today' },
+        firstDay: 0,
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'semanal,mensal' },
+        buttonText: { today: 'Hoje' },
+        customButtons: {
+          semanal: { text: 'Semanal', click: () => trocarVisao('semanal') },
+          mensal: { text: 'Mensal', click: () => trocarVisao('mensal') }
+        },
+        views: {
+          dayGridWeek: { dayMaxEvents: false },
+          listWeek: { listDayFormat: { weekday: 'long', day: 'numeric', month: 'long' }, listDaySideFormat: false }
+        },
         selectable: true,
         dayMaxEvents: 5,
         height: 'auto',
-        dateClick: (info) => atualizarPainelStatus(info.dateStr),
+        // Clicar no dia abre o quadro daquele dia; o painel de status fica sempre em hoje
+        dateClick: (info) => abrirQuadroDia(info.dateStr),
+        // Número do dia (mensal) e cabeçalho da coluna (semanal) também abrem o quadro
+        navLinks: true,
+        navLinkDayClick: (data) => abrirQuadroDia(hojeLocalISO(data)),
         datesSet: (info) => {
           rangeVisivel = { inicio: hojeLocalISO(info.start), fimExclusivo: hojeLocalISO(info.end) };
           atualizarCalendario();
+          marcarBotaoVisao();
         },
         eventClick: (info) => {
           const props = info.event.extendedProps;
-          if (props.tipoChip === 'ausente' && props.ausenciaId) {
+          if (props.tipoChip === 'ausente' && props.ausenciaId && ehAdmin()) {
             abrirModalEditarAusencia(props.ausenciaId);
           } else {
-            atualizarPainelStatus(hojeLocalISO(info.event.start));
+            abrirQuadroDia(hojeLocalISO(info.event.start));
           }
         },
         windowResize: () => {
-          // Grade mensal com um chip por professor/dia fica ilegível em tela estreita —
-          // troca pra visão de lista automaticamente ao cruzar o breakpoint mobile.
-          const viewAtual = calendar.view.type;
-          if (ehMobile() && viewAtual !== 'listWeek') calendar.changeView('listWeek');
-          else if (!ehMobile() && viewAtual === 'listWeek') calendar.changeView('dayGridMonth');
+          // Ao cruzar o breakpoint mobile, a semanal alterna entre grade e lista.
+          const tipo = tipoDaVisao(visaoEscolhida);
+          if (calendar.view.type !== tipo) calendar.changeView(tipo);
         }
       });
       calendar.render();
@@ -887,6 +1439,30 @@
       atualizarPainelStatus(dataSelecionadaAtual);
       atualizarBadgePendencias();
       atualizarBadgeTurmasOrfas();
+
+      // Supabase: mudanças feitas por outras pessoas aparecem sozinhas
+      if (USAR_SUPABASE) {
+        RepoSupabase.assinarMudancas(async () => {
+          try {
+            await recarregarStateDoBanco();
+            atualizarTela();
+          } catch (erro) {
+            console.error('Falha ao atualizar em tempo real', erro);
+          }
+        });
+        atualizarBotaoImportar();
+      }
+
+      // Página aberta de um dia pro outro: à meia-noite o painel passa pro dia novo
+      // (e pendências/turmas encerradas são reavaliadas). Checa a cada minuto.
+      setInterval(() => {
+        const hoje = hojeLocalISO();
+        if (hoje === dataSelecionadaAtual) return;
+        atualizarPainelStatus(hoje);
+        atualizarBadgePendencias();
+        atualizarBadgeTurmasOrfas();
+        atualizarCalendario();
+      }, 60 * 1000);
 
       document.getElementById('overlay-carregando').classList.add('hidden');
     });
@@ -913,6 +1489,7 @@
     }
 
     function abrirModalListaAusencias() {
+      if (!exigirAdmin()) return;
       const container = document.getElementById('container-lista-ausencias');
       const lista = [...DB.listarAusencias()].sort((a, b) => b.dataInicio.localeCompare(a.dataInicio));
 
@@ -967,7 +1544,7 @@
                   <p class="text-xs font-semibold text-slate-800">${prof.nome} <span class="text-slate-400 font-normal">• ${formatarPeriodo(a)} • ${a.turno}</span></p>
                   <span class="text-[10px] font-medium text-rose-600">${a.tipo}</span>
                 </div>
-                <div class="flex gap-1.5">
+                <div class="so-admin flex gap-1.5">
                   <select id="pend-sub-${a.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
                     <option value="">Escolher substituto...</option>
                     ${opcoesProf}
@@ -1003,7 +1580,9 @@
     /* ---------------- TURMAS ÓRFÃS (sem professor) ---------------- */
 
     function listarTurmasOrfas() {
-      return DB.listarTurmas().filter(t => !t.professorId);
+      // turma já encerrada não precisa mais de professor
+      const hoje = hojeLocalISO();
+      return DB.listarTurmas().filter(t => !t.professorId && (!t.dataFim || t.dataFim >= hoje));
     }
 
     function atualizarBadgeTurmasOrfas() {
@@ -1024,7 +1603,7 @@
             return `
               <div class="py-2.5 space-y-1.5">
                 <p class="text-xs font-semibold text-slate-800">${t.nome} <span class="text-slate-400 font-normal">• ${t.turno} • ${dias}</span></p>
-                <div class="flex gap-1.5">
+                <div class="so-admin flex gap-1.5">
                   <select id="orfa-prof-${t.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
                     <option value="">Escolher professor...</option>
                     ${opcoesProf}
@@ -1056,6 +1635,7 @@
     /* ---------------- EDIÇÃO DE AUSÊNCIA (via clique no calendário) ---------------- */
 
     function abrirModalEditarAusencia(ausenciaId) {
+      if (!exigirAdmin()) return;
       const ausencia = DB.getAusencia(ausenciaId);
       if (!ausencia) return;
       const prof = DB.getProfessor(ausencia.professorId);
@@ -1212,7 +1792,7 @@
     function atualizarPainelStatus(dataISO) {
       dataSelecionadaAtual = dataISO;
       const [ano, mes, dia] = dataISO.split('-');
-      document.getElementById('label-data-selecionada').textContent = `Dia: ${dia}/${mes}/${ano}`;
+      document.getElementById('label-data-selecionada').textContent = `Hoje: ${dia}/${mes}/${ano}`;
 
       const { livres, emAula, ausentes, feriado } = DB.statusDoDia(dataISO);
 
@@ -1259,6 +1839,7 @@
     /* ---------------- PROFESSORES ---------------- */
 
     function abrirModalListaProfessores() {
+      if (!exigirAdmin()) return;
       const container = document.getElementById('container-lista-professores');
       const lista = DB.listarProfessores();
       container.innerHTML = lista.length
@@ -1266,7 +1847,7 @@
           <div class="py-2.5 flex justify-between items-center">
             <div>
               <p class="text-xs font-semibold text-slate-800">${p.nome}</p>
-              <p class="text-[10px] text-slate-500">${p.disc || 'Sem disciplina'} • <span class="font-medium">${p.tipo}</span></p>
+              <p class="text-[10px] text-slate-500">${p.disc || 'Sem disciplina'} • <span class="font-medium">${p.tipo}</span> • ${rotuloCarga(p)}</p>
             </div>
             <div class="flex gap-1">
               <button onclick="editarProfessor('${p.id}')" class="p-1.5 hover:bg-slate-100 rounded text-xs text-slate-600" title="Editar">✏️</button>
@@ -1285,6 +1866,8 @@
       document.getElementById('prof-nome').value = prof.nome;
       document.getElementById('prof-disc').value = prof.disc || '';
       document.getElementById('prof-tipo').value = prof.tipo;
+      document.getElementById('prof-carga').value = String(cargaDoProfessor(prof));
+      atualizarCampoCarga();
       abrirModal('prof', 'Editar Professor');
     }
 
@@ -1309,11 +1892,21 @@
       }
     }
 
+    // Horista não escolhe 25h/40h: esconde o campo e mostra a explicação
+    function atualizarCampoCarga() {
+      const horista = document.getElementById('prof-tipo').value === 'Horista';
+      document.getElementById('prof-carga-campo').classList.toggle('hidden', horista);
+      document.getElementById('prof-carga-horista').classList.toggle('hidden', !horista);
+    }
+
     function abrirModalNovoProf() {
+      if (!exigirAdmin()) return;
       document.getElementById('prof-edit-id').value = '';
       document.getElementById('prof-nome').value = '';
       document.getElementById('prof-disc').value = '';
       document.getElementById('prof-tipo').value = 'Efetivo';
+      document.getElementById('prof-carga').value = '40';
+      atualizarCampoCarga();
       abrirModal('prof', 'Novo Professor');
     }
 
@@ -1322,10 +1915,11 @@
       const nome = document.getElementById('prof-nome').value.trim();
       const disc = document.getElementById('prof-disc').value.trim();
       const tipo = document.getElementById('prof-tipo').value;
+      const carga = Number(document.getElementById('prof-carga').value);
       if (!nome) return avisar('Informe o nome do professor.');
 
       try {
-        await DB.salvarProfessor({ id: id || null, nome, disc, tipo });
+        await DB.salvarProfessor({ id: id || null, nome, disc, tipo, carga });
       } catch (e) { return; }
 
       renderOptionsProfessores();
@@ -1377,6 +1971,7 @@
     }
 
     function abrirModalListaTurmas() {
+      if (!exigirAdmin()) return;
       const container = document.getElementById('container-lista-turmas');
       const lista = DB.listarTurmas();
       container.innerHTML = lista.length
@@ -1402,6 +1997,7 @@
     }
 
     function abrirModalNovaTurma() {
+      if (!exigirAdmin()) return;
       document.getElementById('turma-edit-id').value = '';
       document.getElementById('turma-nome').value = '';
       document.getElementById('turma-turno').value = 'Manhã';
@@ -1502,6 +2098,7 @@
     }
 
     function abrirModalProdutividade() {
+      if (!exigirAdmin()) return;
       const select = document.getElementById('prod-prof');
       select.innerHTML = '<option value="">Todos os professores</option>';
       DB.listarProfessores().forEach(p => select.add(new Option(p.nome, p.id)));
@@ -1516,17 +2113,24 @@
     }
 
     function barraProdutividade(r) {
+      // Se houver hora extra, a barra é proporcional ao total realizado (pode passar da carga)
+      const base = Math.max(r.horasContrato, r.horasAula + r.horasAusente + r.horasLivre) || 1;
+      const larg = (h) => (h / base) * 100;
       return `
         <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-slate-100">
-          <div style="width:${r.pctAula}%" class="bg-blue-400" title="Em aula: ${r.pctAula}%"></div>
-          <div style="width:${r.pctAusente}%" class="bg-rose-400" title="Ausente/Folga: ${r.pctAusente}%"></div>
-          <div style="width:${r.pctLivre}%" class="bg-emerald-400" title="Livre: ${r.pctLivre}%"></div>
+          <div style="width:${larg(r.horasAula)}%" class="bg-blue-400" title="Em aula: ${r.horasAula}h (${r.pctAula}%)"></div>
+          <div style="width:${larg(r.horasAusente)}%" class="bg-rose-400" title="Ausente/Folga: ${r.horasAusente}h (${r.pctAusente}%)"></div>
+          <div style="width:${larg(r.horasLivre)}%" class="bg-emerald-400" title="Livre: ${r.horasLivre}h (${r.pctLivre}%)"></div>
         </div>
-        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-          <span><span class="inline-block w-2 h-2 rounded-full bg-blue-400 mr-1"></span>Em aula ${r.pctAula}%</span>
-          <span><span class="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1"></span>Ausente ${r.pctAusente}%</span>
-          <span><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>Livre ${r.pctLivre}%</span>
-        </div>`;
+        <div class="flex justify-between flex-wrap gap-x-3 text-[10px] text-slate-500 mt-1">
+          <span><span class="inline-block w-2 h-2 rounded-full bg-blue-400 mr-1"></span>Em aula ${r.horasAula}h • ${r.pctAula}%</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1"></span>Ausente ${r.horasAusente}h • ${r.pctAusente}%</span>
+          <span><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>Livre ${r.horasLivre}h • ${r.pctLivre}%</span>
+        </div>
+        ${!r.horasExtra ? ''
+          : r.horista
+            ? `<p class="text-[10px] text-amber-700 mt-1">Substituições: +${r.horasExtra}h além das aulas atribuídas</p>`
+            : `<p class="text-[10px] text-amber-700 mt-1">Horas extras: +${r.horasExtra}h acima da carga do período <span class="text-slate-400">(estimativa — não confirma que a carga foi cumprida)</span></p>`}`;
     }
 
     function calcularEExibirProdutividade() {
@@ -1555,10 +2159,14 @@
         return `
           <div class="bg-slate-50 p-3 rounded-xl">
             <div class="flex justify-between items-center mb-1.5">
-              <p class="text-xs font-semibold text-slate-800">${p.nome}</p>
-              <p class="text-[10px] text-slate-400">${r.diasLetivos} dia(s) letivo(s) no período</p>
+              <p class="text-xs font-semibold text-slate-800">${p.nome} <span class="font-normal text-slate-400">• ${r.horista ? 'Horista' : r.rotulo}</span></p>
+              <p class="text-[10px] text-slate-400">${r.diasLetivos} dia(s) letivo(s) • ${r.horista ? 'aulas atribuídas' : 'carga'}: ${r.horasContrato}h no período</p>
             </div>
-            ${r.diasLetivos ? barraProdutividade(r) : '<p class="text-[11px] text-slate-400">Sem dias letivos nesse período (só fim de semana/feriado?).</p>'}
+            ${!r.diasLetivos
+              ? '<p class="text-[11px] text-slate-400">Sem dias letivos nesse período (só fim de semana/feriado?).</p>'
+              : (r.horista && !r.horasContrato && !r.horasAula && !r.horasAusente)
+                ? '<p class="text-[11px] text-slate-400">Sem aulas atribuídas nesse período.</p>'
+                : barraProdutividade(r)}
           </div>`;
       }).join('');
     }
@@ -1566,6 +2174,7 @@
     /* ---------------- AUSÊNCIAS / MODAIS GERAIS ---------------- */
 
     function abrirModal(tipo, titulo) {
+      if (!exigirAdmin()) return;
       document.getElementById('modal').classList.remove('hidden');
       document.getElementById('form-prof').classList.toggle('hidden', tipo !== 'prof');
       document.getElementById('form-ausencia').classList.toggle('hidden', tipo !== 'ausencia');
@@ -1578,6 +2187,183 @@
     }
 
     function fecharModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    /* ---------------- ATUALIZAÇÃO GERAL / IMPORTAÇÃO ---------------- */
+
+    // Redesenha tudo a partir do state (usado pelo tempo real e pela importação)
+    function atualizarTela() {
+      renderOptionsProfessores();
+      atualizarCalendario();
+      atualizarPainelStatus(dataSelecionadaAtual);
+      atualizarBadgePendencias();
+      atualizarBadgeTurmasOrfas();
+      const quadroAberto = !document.getElementById('modal-quadro-dia').classList.contains('hidden');
+      if (quadroAberto && quadroDiaAtual) abrirQuadroDia(quadroDiaAtual);
+    }
+
+    // Botão aparece com Supabase ativo e dados ainda guardados no navegador
+    function atualizarBotaoImportar() {
+      const b = lerBanco();
+      const temDados = b.professores.length || b.turmas.length || b.ausencias.length;
+      document.getElementById('botao-importar').classList.toggle('hidden', !(USAR_SUPABASE && temDados));
+    }
+
+    async function importarDadosDoNavegador() {
+      if (!exigirAdmin()) return;
+      const b = lerBanco();
+      const ok = await confirmar(
+        `Copiar para o Supabase os dados salvos neste navegador?\n\n` +
+        `${b.professores.length} professor(es), ${b.turmas.length} turma(s) e ${b.ausencias.length} ausência(s).\n\n` +
+        `Eles serão somados ao que já existe no Supabase. Faça isso uma vez só, para não duplicar.`);
+      if (!ok) return;
+
+      const botao = document.getElementById('botao-importar');
+      botao.disabled = true;
+      botao.textContent = 'Importando...';
+      try {
+        const r = await RepoSupabase.importarDoNavegador();
+        // Guarda uma cópia de segurança e limpa a base local (o botão some)
+        localStorage.setItem(`${STORAGE_KEY}:backup-${hojeLocalISO()}`, localStorage.getItem(STORAGE_KEY) || '');
+        localStorage.removeItem(STORAGE_KEY);
+        await recarregarStateDoBanco();
+        atualizarTela();
+        avisar(`Importação concluída: ${r.professores} professor(es), ${r.turmas} turma(s) e ${r.ausencias} ausência(s).`);
+      } catch (erro) {
+        avisar('A importação parou no meio: ' + erro.message +
+          '\n\nConfira no Supabase o que já entrou antes de tentar de novo, para não duplicar.');
+        await recarregarStateDoBanco().then(atualizarTela).catch(() => {});
+      } finally {
+        botao.disabled = false;
+        botao.textContent = '⬆️ Importar dados salvos neste navegador para o Supabase';
+        atualizarBotaoImportar();
+      }
+    }
+
+    /* ---------------- QUADRO GERAL DO DIA ---------------- */
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    let quadroDiaAtual = null;
+
+    function abrirQuadroDia(dataISO) {
+      quadroDiaAtual = dataISO;
+      const data = new Date(dataISO + 'T00:00:00');
+      const titulo = data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('quadro-dia-titulo').textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+
+      const diaSemana = data.getDay();
+      const { livres, ausentes, emAula, feriado } = DB.statusDoDia(dataISO);
+      const ausenciasDia = state.ausencias.filter(a => a.dataInicio <= dataISO && dataISO <= a.dataFim);
+      const turmasDia = feriado ? [] : state.turmas.filter(t => turmaAtivaEm(t, dataISO, diaSemana));
+
+      // Situação de cada turma no dia: normal, substituída, sem substituto ou sem professor
+      // `quem` é a linha de baixo da turma: quem está dando a aula de fato
+      const situacaoTurma = (t) => {
+        if (!t.professorId) return { classe: 'bg-amber-100 text-amber-800', texto: 'Sem professor', quem: 'Sem professor' };
+        const prof = DB.getProfessor(t.professorId);
+        const nomeProf = prof ? esc(prof.nome) : '—';
+        const aus = ausenciasDia.find(a => a.professorId === t.professorId && (a.turno === 'Dia todo' || a.turno === t.turno));
+        if (!aus) return { classe: 'bg-blue-100 text-blue-800', texto: 'Aula normal', quem: nomeProf };
+        const sub = aus.substitutoId ? DB.getProfessor(aus.substitutoId) : null;
+        return sub
+          ? { classe: 'bg-emerald-100 text-emerald-800', texto: 'Substituição',
+              quem: `<span class="font-semibold text-emerald-800">${esc(sub.nome)}</span>, substituindo ${nomeProf}` }
+          : { classe: 'bg-rose-600 text-white', texto: 'Sem substituto', quem: `${nomeProf} <span class="text-rose-600">(ausente)</span>` };
+      };
+
+      const blocosTurno = TURNOS_TURMA.map(turno => {
+        const lista = turmasDia.filter(t => t.turno === turno);
+        if (!lista.length) return '';
+        const linhas = lista.map(t => {
+          const s = situacaoTurma(t);
+          return `
+            <div class="py-2 flex justify-between items-center gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-800 truncate">${esc(t.nome)}</p>
+                <p class="text-[11px] text-slate-500">${s.quem}${t.sala ? ' • Sala ' + esc(t.sala) : ''}</p>
+              </div>
+              <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded ${s.classe}">${esc(s.texto)}</span>
+            </div>`;
+        }).join('');
+        return `
+          <div>
+            <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1">${turno} <span class="font-medium normal-case text-slate-400">(${lista.length})</span></p>
+            <div class="divide-y divide-slate-100 border-y border-slate-100">${linhas}</div>
+          </div>`;
+      }).join('');
+
+      const secaoAulas = feriado
+        ? `<div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg">📅 Feriado Nacional: ${esc(feriado)} — não há aulas.</div>`
+        : (blocosTurno || `<p class="text-xs text-slate-400">Nenhuma aula neste dia.</p>`);
+
+      const secaoAusencias = ausenciasDia.length
+        ? ausenciasDia.map(a => {
+            const prof = DB.getProfessor(a.professorId);
+            const sub = a.substitutoId ? DB.getProfessor(a.substitutoId) : null;
+            const info = ausentes.find(x => x.ausenciaId === a.id);
+            const detalhe = sub ? `<span class="text-emerald-800">${esc(sub.nome)}, substituindo ${prof ? esc(prof.nome) : '—'}</span>`
+              : (info && info.afetaTurma ? '<span class="text-rose-600 font-semibold">sem substituto</span>' : 'sem aula afetada');
+            const conteudo = `
+                <span class="min-w-0">
+                  <span class="block text-xs font-semibold text-slate-800 truncate">${prof ? esc(prof.nome) : '—'}</span>
+                  <span class="block text-[11px] text-slate-500">${esc(a.tipo)} • ${esc(a.turno)} • ${detalhe}</span>
+                </span>`;
+            // Só administradoras editam: para quem só consulta, a linha não é clicável
+            return ehAdmin()
+              ? `
+              <button onclick="fecharModal('modal-quadro-dia'); abrirModalEditarAusencia('${esc(a.id)}')" class="w-full text-left py-2 flex justify-between items-center gap-3 hover:bg-slate-50 rounded">
+                ${conteudo}
+                <span class="text-[11px] text-slate-400 shrink-0">Editar ›</span>
+              </button>`
+              : `<div class="py-2">${conteudo}</div>`;
+          }).join('')
+        : `<p class="text-xs text-slate-400">Nenhuma ausência.</p>`;
+
+      const secaoLivres = livres.length
+        ? `<div class="flex flex-wrap gap-1.5">${livres.map(l => `<span class="text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-0.5 rounded">${esc(l.prof.nome)}</span>`).join('')}</div>`
+        : `<p class="text-xs text-slate-400">Ninguém livre.</p>`;
+
+      const semSub = ausentes.filter(a => a.afetaTurma && !a.substituto).length;
+      const profsEmAula = new Set(emAula.map(e => e.prof.id)).size;
+      document.getElementById('quadro-dia-resumo').textContent = feriado
+        ? `Feriado: ${feriado}`
+        : `${turmasDia.length} turma(s) com aula • ${profsEmAula} professor(es) em aula • ${ausenciasDia.length} ausência(s)` +
+          (semSub ? ` • ${semSub} sem substituto` : '') + ` • ${livres.length} livre(s)`;
+
+      document.getElementById('quadro-dia-conteudo').innerHTML = `
+        <section class="space-y-3">
+          <h4 class="text-xs font-bold text-slate-900">Aulas</h4>
+          ${secaoAulas}
+        </section>
+        <section class="space-y-1">
+          <h4 class="text-xs font-bold text-slate-900">Ausências</h4>
+          <div class="divide-y divide-slate-100">${secaoAusencias}</div>
+        </section>
+        <section class="space-y-2">
+          <h4 class="text-xs font-bold text-slate-900">Professores livres</h4>
+          ${secaoLivres}
+        </section>`;
+
+      document.getElementById('modal-quadro-dia').classList.remove('hidden');
+    }
+
+    function navegarQuadroDia(delta) {
+      if (!quadroDiaAtual) return;
+      abrirQuadroDia(addDiasISO(quadroDiaAtual, delta));
+    }
+
+    // Abre o formulário de ausência já com a data do quadro (o painel continua em hoje)
+    function registrarAusenciaNoQuadro() {
+      if (!exigirAdmin()) return;
+      fecharModal('modal-quadro-dia');
+      abrirModal('ausencia');
+      if (quadroDiaAtual) {
+        document.getElementById('aus-inicio').value = quadroDiaAtual;
+        document.getElementById('aus-fim').value = quadroDiaAtual;
+      }
+    }
 
     async function salvarAusencia() {
       const professorId = document.getElementById('aus-prof').value;

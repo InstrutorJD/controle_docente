@@ -1,0 +1,37 @@
+# Faz uma consulta simples no Supabase de tempos em tempos para o projeto
+# gratuito não ser pausado por inatividade (o Supabase pausa após 7 dias sem uso).
+#
+# Usa a mesma URL e chave publishable do index.html. As duas são públicas por
+# natureza (quem protege os dados são as policies do schema.sql), então não
+# precisam de secrets. Se trocar de projeto, atualize aqui e no index.html.
+# NUNCA coloque aqui a chave secret / service_role.
+
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    # Segunda e quinta às 09:00 (horário de Brasília = 12:00 UTC).
+    # Duas vezes por semana dá margem caso o GitHub atrase ou pule uma execução.
+    - cron: '0 12 * * 1,4'
+  workflow_dispatch: # permite rodar manualmente pela aba Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        env:
+          SUPABASE_URL: https://armdeeyeexcrrrxciyoe.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_kcODM-qKkl0ygPkyi_PDjQ_p2qfzB0D
+        run: |
+          status=$(curl -sS -o resposta.json -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/professores?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY")
+
+          echo "HTTP $status"
+          cat resposta.json; echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Consulta ao Supabase falhou (HTTP $status)."
+            exit 1
+          fi
