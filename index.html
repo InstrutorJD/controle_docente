@@ -762,6 +762,22 @@
     let telaAtual = 'escala';
     let telaDepoisDoLogin = null; // tela pedida antes de entrar na conta
 
+    // A tela aberta fica no endereço (#inventario), para continuar nela ao atualizar a página
+    const TELAS = ['escala', 'inventario'];
+    function telaDoEndereco() {
+      const nome = decodeURIComponent(location.hash.slice(1));
+      return TELAS.includes(nome) ? nome : 'escala';
+    }
+    function guardarTelaNoEndereco(nome) {
+      const hash = nome === 'escala' ? '' : '#' + nome;
+      if (location.hash === hash) return;
+      history.replaceState(history.state, '', location.pathname + location.search + hash);
+    }
+    // endereço trocado à mão (ou por um link) com a página aberta
+    window.addEventListener('hashchange', () => {
+      if (telaDoEndereco() !== telaAtual) mostrarTela(telaDoEndereco());
+    });
+
     function mostrarTela(nome) {
       if (nome === 'inventario' && !usuariaAtual) {
         telaDepoisDoLogin = 'inventario';
@@ -769,6 +785,7 @@
         return;
       }
       telaAtual = nome;
+      guardarTelaNoEndereco(nome);
       document.getElementById('tela-escala').classList.toggle('hidden', nome !== 'escala');
       document.getElementById('tela-inventario').classList.toggle('hidden', nome !== 'inventario');
       document.querySelectorAll('[data-tela]').forEach(b => {
@@ -1958,8 +1975,10 @@
         atualizarCalendario();
       }, 60 * 1000);
 
-      // A conta do inventário já abre na aba dela
-      if (usuariaAtual?.papel === 'inventario') mostrarTela('inventario');
+      // Volta para a tela em que a pessoa estava antes de atualizar a página
+      // (sem login, o inventário pede para entrar). A conta do inventário sempre abre na aba dela.
+      if (usuariaAtual?.papel === 'inventario' || telaDoEndereco() === 'inventario') mostrarTela('inventario');
+      guardarTelaNoEndereco(telaAtual); // sem login, o endereço volta para a Escala (o login leva ao inventário se entrar)
 
       document.getElementById('overlay-carregando').classList.add('hidden');
     });
