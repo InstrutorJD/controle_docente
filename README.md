@@ -1,4 +1,4 @@
-# controle_docente
+# Gestão
 
 Escala do corpo docente: professores, turmas, ausências/substituições, quadro do dia e produtividade por carga horária.
 
