@@ -183,9 +183,14 @@
         <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Inventário</h1>
         <p class="text-xs text-slate-500">Toque em Falar, descreva o item, confira e salve.</p>
       </div>
-      <button id="inv-xls" onclick="baixarPlanilhaInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm disabled:opacity-40">
-        <span data-icone="baixar" data-classe="w-4 h-4"></span> Baixar planilha
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="abrirImportarInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm">
+          <span data-icone="importar" data-classe="w-4 h-4"></span> Vários itens / CSV
+        </button>
+        <button id="inv-xls" onclick="baixarPlanilhaInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm disabled:opacity-40">
+          <span data-icone="baixar" data-classe="w-4 h-4"></span> Baixar planilha
+        </button>
+      </div>
     </div>
 
     <!-- FORMULÁRIO: novo item / edição -->
@@ -663,6 +668,70 @@
     </div>
   </div>
 
+  <!-- MODAL: VÁRIOS ITENS DE UMA VEZ (CSV ou lista colada) -->
+  <div id="modal-inv-importar" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-4 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Cadastrar vários itens</h3>
+          <p class="text-[11px] text-slate-500">Envie um arquivo CSV ou cole uma lista. Nada é salvo antes de você conferir a prévia.</p>
+        </div>
+        <button onclick="fecharModal('modal-inv-importar')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="space-y-2">
+          <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-200 hover:border-slate-400 hover:bg-slate-50 rounded-xl p-4 text-center cursor-pointer transition">
+            <span data-icone="importar" data-classe="w-6 h-6 text-slate-500"></span>
+            <span class="text-sm font-semibold text-slate-800">Escolher arquivo CSV</span>
+            <span id="inv-imp-arquivo-nome" class="text-[11px] text-slate-500">Separado por ponto e vírgula, vírgula ou tabulação</span>
+            <input id="inv-imp-arquivo" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="lerArquivoImportacao(this)" class="sr-only">
+          </label>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Colunas reconhecidas: <b>Descrição</b> (ou Item), <b>Quantidade</b>, <b>Sala/Local</b>, <b>Tipo</b>, <b>Categoria</b>, <b>Responsável</b>. Só a descrição é obrigatória.
+            <button type="button" onclick="baixarModeloCsvInventario()" class="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Baixar modelo CSV</button>
+          </p>
+        </div>
+        <div>
+          <label for="inv-imp-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Ou cole aqui (uma linha por item, ou o conteúdo de um CSV)</label>
+          <textarea id="inv-imp-texto" rows="6" oninput="colarImportacaoInventario()" placeholder="10 cadeiras azuis&#10;2 projetores Epson&#10;Mesa do professor" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900 resize-y font-mono"></textarea>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 space-y-2">
+        <p class="text-[11px] font-semibold text-slate-600">Para as linhas que vierem sem esses dados, usar:</p>
+        <div class="grid gap-2 sm:grid-cols-3">
+          <label class="text-[11px] text-slate-500 font-medium">Sala/Local
+            <select id="inv-imp-sala" onchange="analisarImportacaoInventario()" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+          </label>
+          <label class="text-[11px] text-slate-500 font-medium">Tipo
+            <select id="inv-imp-tipo" onchange="analisarImportacaoInventario()" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+              <option>Equipamento/Ferramenta</option><option>Consumo</option>
+            </select>
+          </label>
+          <label class="text-[11px] text-slate-500 font-medium">Responsável
+            <input id="inv-imp-resp" oninput="analisarImportacaoInventario()" placeholder="Seu nome" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+          </label>
+        </div>
+      </div>
+
+      <div id="inv-imp-previa" class="space-y-2"></div>
+
+      <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 pt-1">
+        <label id="inv-imp-criar-rotulo" class="hidden flex items-center gap-2 text-xs text-slate-600">
+          <input id="inv-imp-criar" type="checkbox" checked class="w-4 h-4 accent-slate-900">
+          <span id="inv-imp-criar-texto"></span>
+        </label>
+        <div class="flex gap-2 sm:ml-auto">
+          <button type="button" onclick="fecharModal('modal-inv-importar')" class="flex-1 sm:flex-none border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold px-4 py-3 rounded-lg">Cancelar</button>
+          <button type="button" id="inv-imp-botao" onclick="confirmarImportacaoInventario()" disabled class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-lg shadow-sm disabled:opacity-40 disabled:hover:bg-emerald-600">
+            <span data-icone="salvar" data-classe="w-4 h-4"></span> <span id="inv-imp-botao-texto">Cadastrar itens</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: CADASTRO DE SALAS / CATEGORIAS DO INVENTÁRIO -->
   <div id="modal-inv-cadastro" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -719,6 +788,7 @@
       baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
       microfone: '<rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
       salvar: '<path d="M20 6 9 17l-5-5"/>',
+      importar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
       anterior: '<path d="m15 18-6-6 6-6"/>',
       proximo: '<path d="m9 18 6-6-6-6"/>'
     };
@@ -3317,6 +3387,338 @@
         erro.textContent = 'Não foi possível remover: ' + e.message;
         erro.classList.remove('hidden');
       }
+    }
+
+    /* ---------------- VÁRIOS ITENS DE UMA VEZ (CSV ou lista colada) ----------------
+       1) o texto vira linhas cruas: CSV com cabeçalho reconhecido, ou uma linha por item
+          ("10 cadeiras azuis" → 10 × Cadeiras azuis);
+       2) cada linha é conferida com os padrões do modal (sala, tipo, responsável);
+       3) a prévia mostra o que entra e o que tem problema; só as linhas certas são gravadas. */
+
+    const LIMITE_IMPORTACAO = 5000;
+    inv.importacao = { brutas: [], analisadas: [] };
+
+    // Nomes de coluna aceitos (sem acento, minúsculos) → campo do app
+    const COLUNAS_IMPORTACAO = {
+      item: ['descricao', 'descricao do item', 'item', 'itens', 'nome', 'nome do item', 'produto', 'material', 'bem', 'objeto'],
+      qtd: ['quantidade', 'quantidade total', 'qtd', 'qtde', 'qnt', 'quant', 'quant.', 'qtd.', 'unidades'],
+      local: ['sala/local', 'sala', 'local', 'sala / local', 'localizacao', 'ambiente', 'setor'],
+      tipo: ['tipo', 'tipo de item', 'tipo do item'],
+      categoria: ['categoria', 'categorias', 'grupo'],
+      resp: ['responsavel', 'registrado por', 'quem registrou', 'cadastrado por']
+    };
+
+    // CSV → matriz de células; respeita aspas ("a; b", "diz ""oi""") e quebras de linha dentro delas
+    function lerCsv(texto, sep) {
+      const linhas = [];
+      let linha = [], celula = '', aspas = false;
+      for (let i = 0; i < texto.length; i++) {
+        const ch = texto[i];
+        if (aspas) {
+          if (ch === '"' && texto[i + 1] === '"') { celula += '"'; i++; }
+          else if (ch === '"') aspas = false;
+          else celula += ch;
+        } else if (ch === '"' && celula.trim() === '') { aspas = true; celula = ''; }
+        else if (ch === sep) { linha.push(celula); celula = ''; }
+        else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && texto[i + 1] === '\n') i++;
+          linha.push(celula); linhas.push(linha); linha = []; celula = '';
+        } else celula += ch;
+      }
+      if (celula !== '' || linha.length) { linha.push(celula); linhas.push(linha); }
+      return linhas.map(l => l.map(c => c.trim())).filter(l => l.some(c => c !== ''));
+    }
+
+    // O separador que mais aparece nas primeiras linhas, fora das aspas
+    function separadorCsv(texto) {
+      const amostra = texto.split(/\r?\n/).slice(0, 20).join('\n').replace(/"[^"]*"/g, '');
+      return [';', '\t', ','].map(s => [s, amostra.split(s).length - 1]).sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    // Procura o cabeçalho nas 10 primeiras linhas (a planilha baixada daqui tem título antes dele)
+    function cabecalhoCsv(matriz) {
+      for (let i = 0; i < Math.min(10, matriz.length); i++) {
+        const mapa = {};
+        matriz[i].forEach((titulo, c) => {
+          const n = Fala.norm(titulo).replace(/\s+/g, ' ').trim();
+          for (const [campo, nomes] of Object.entries(COLUNAS_IMPORTACAO))
+            if (mapa[campo] === undefined && nomes.includes(n)) mapa[campo] = c;
+        });
+        if (mapa.item !== undefined) return { linha: i, mapa };
+      }
+      return null;
+    }
+
+    // Texto (arquivo ou colado) → linhas cruas { item, qtd, local, tipo, categoria, resp, numero }
+    function linhasDoTexto(texto) {
+      texto = texto.replace(/^﻿/, '');
+      if (!texto.trim()) return { linhas: [], formato: '' };
+      const sep = separadorCsv(texto);
+      const matriz = lerCsv(texto, sep);
+      const cab = cabecalhoCsv(matriz);
+      if (cab) {
+        const pega = (l, campo) => cab.mapa[campo] === undefined ? '' : (l[cab.mapa[campo]] || '');
+        const linhas = matriz.slice(cab.linha + 1)
+          .map((l, k) => ({
+            numero: cab.linha + 2 + k, primeira: l[0] || '',
+            item: pega(l, 'item'), qtd: pega(l, 'qtd'), local: pega(l, 'local'),
+            tipo: pega(l, 'tipo'), categoria: pega(l, 'categoria'), resp: pega(l, 'resp')
+          }))
+          // pula a linha de TOTAL (da planilha baixada daqui) e linhas sem nada
+          .filter(r => !/^(sub)?total\b/.test(Fala.norm(r.primeira).trim()) && [r.item, r.qtd, r.local].some(Boolean));
+        const nomes = { item: 'Descrição', qtd: 'Quantidade', local: 'Sala/Local', tipo: 'Tipo', categoria: 'Categoria', resp: 'Responsável' };
+        const achadas = Object.keys(cab.mapa).map(c => nomes[c]).join(', ');
+        return { linhas, formato: `CSV com cabeçalho (colunas usadas: ${achadas})` };
+      }
+      // Sem cabeçalho: cada linha é um item, com a quantidade no começo
+      // (marcadores de lista "- ", "• " e numeração "1. " / "1) " são ignorados)
+      const linhas = texto.split(/\r?\n/)
+        .map((l, k) => ({ numero: k + 1, bruto: Fala.limpa(l.replace(/^\s*(?:[-*•]+|\d+[.)])\s+/, '')) }))
+        .filter(r => r.bruto)
+        .map(r => {
+          const { qtd, resto } = Fala.quantidadeInicial(r.bruto);
+          return { numero: r.numero, item: resto || r.bruto, qtd: qtd ? String(qtd) : '', local: '', tipo: '', categoria: '', resp: '' };
+        });
+      return { linhas, formato: 'lista, uma linha por item' };
+    }
+
+    function quantidadeImportada(v) {
+      let s = String(v ?? '').replace(/\s/g, '');
+      if (!s) return 1;
+      if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // 1.000
+      const n = Number(s.replace(',', '.'));
+      return Number.isFinite(n) && n >= 1 && n <= 1e6 ? Math.round(n) : null;
+    }
+
+    function tipoImportado(v, padrao) {
+      const n = Fala.norm(v).trim();
+      if (!n) return padrao;
+      if (n.includes('consum')) return 'Consumo';
+      if (n.includes('equip') || n.includes('ferrament')) return 'Equipamento/Ferramenta';
+      return null;
+    }
+
+    function abrirImportarInventario() {
+      if (!inv.carregado) return avisar('O inventário ainda está carregando. Tente de novo em instantes.');
+      inv.importacao = { brutas: [], analisadas: [] };
+      document.getElementById('inv-imp-arquivo').value = '';
+      document.getElementById('inv-imp-arquivo-nome').textContent = 'Separado por ponto e vírgula, vírgula ou tabulação';
+      document.getElementById('inv-imp-texto').value = '';
+      // padrões = o que está no formulário
+      preencherSelect(document.getElementById('inv-imp-sala'), 'Sem sala padrão (obrigatória no CSV)',
+        inv.salas.map(s => s.nome), document.getElementById('inv-sala').value);
+      document.getElementById('inv-imp-tipo').value = inv.tipo;
+      document.getElementById('inv-imp-resp').value = document.getElementById('inv-responsavel').value.trim();
+      analisarImportacaoInventario();
+      document.getElementById('modal-inv-importar').classList.remove('hidden');
+    }
+
+    async function lerArquivoImportacao(input) {
+      const arquivo = input.files?.[0];
+      if (!arquivo) return;
+      if (/\.xlsx?$/i.test(arquivo.name)) {
+        input.value = '';
+        return avisar('Esse arquivo é do Excel. No Excel, use Arquivo › Salvar como › "CSV (separado por vírgulas)" e envie o .csv.');
+      }
+      if (arquivo.size > 5 * 1024 * 1024) { input.value = ''; return avisar('Arquivo grande demais (limite de 5 MB).'); }
+      const bytes = await arquivo.arrayBuffer();
+      // CSV do Excel no Windows costuma vir em Windows-1252, não em UTF-8
+      let texto;
+      try { texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch (e) { texto = new TextDecoder('windows-1252').decode(bytes); }
+      document.getElementById('inv-imp-arquivo-nome').textContent = arquivo.name;
+      document.getElementById('inv-imp-texto').value = '';
+      carregarTextoImportacao(texto);
+    }
+
+    let esperaColar = null;
+    function colarImportacaoInventario() {
+      clearTimeout(esperaColar);
+      esperaColar = setTimeout(() => {
+        document.getElementById('inv-imp-arquivo').value = '';
+        document.getElementById('inv-imp-arquivo-nome').textContent = 'Separado por ponto e vírgula, vírgula ou tabulação';
+        carregarTextoImportacao(document.getElementById('inv-imp-texto').value);
+      }, 250);
+    }
+
+    function carregarTextoImportacao(texto) {
+      const { linhas, formato } = linhasDoTexto(texto);
+      inv.importacao.brutas = linhas;
+      inv.importacao.formato = formato;
+      analisarImportacaoInventario();
+    }
+
+    // Confere cada linha com os padrões; separa salas/categorias que ainda não estão nas listas
+    function analisarImportacaoInventario() {
+      const imp = inv.importacao;
+      const salaPadrao = document.getElementById('inv-imp-sala').value;
+      const tipoPadrao = document.getElementById('inv-imp-tipo').value;
+      const respPadrao = document.getElementById('inv-imp-resp').value.trim();
+      const salaCanonica = new Map(inv.salas.map(s => [Fala.norm(s.nome), s.nome]));
+      const catCanonica = new Map(inv.categorias.map(c => [c.tipo + '|' + Fala.norm(c.nome), c.nome]));
+      const salasNovas = new Map(), categoriasNovas = new Map();
+
+      imp.analisadas = imp.brutas.slice(0, LIMITE_IMPORTACAO).map(r => {
+        const erros = [];
+        const item = Fala.cap(Fala.limpa(r.item));
+        if (!item) erros.push('sem descrição');
+        const qtd = quantidadeImportada(r.qtd);
+        if (qtd === null) erros.push(`quantidade “${r.qtd}” inválida`);
+        const tipo = tipoImportado(r.tipo, tipoPadrao);
+        if (!tipo) erros.push(`tipo “${r.tipo}” desconhecido`);
+        // nome já cadastrado (sem diferença de acento/maiúscula) usa a grafia da lista
+        const salaInformada = Fala.limpa(r.local);
+        const local = salaInformada ? (salaCanonica.get(Fala.norm(salaInformada)) || salaInformada) : salaPadrao;
+        if (!local) erros.push('sem sala');
+        const catInformada = Fala.limpa(r.categoria);
+        const chaveCat = tipo + '|' + Fala.norm(catInformada);
+        const categoria = catInformada ? (catCanonica.get(chaveCat) || catInformada) : '';
+        const resp = Fala.limpa(r.resp) || respPadrao;
+        if (!resp) erros.push('sem responsável');
+
+        // só linhas que vão entrar criam salas/categorias novas; a 1ª grafia vale para as outras
+        if (!erros.length) {
+          if (local && !salaCanonica.has(Fala.norm(local)) && !salasNovas.has(Fala.norm(local))) salasNovas.set(Fala.norm(local), local);
+          if (categoria && !catCanonica.has(chaveCat) && !categoriasNovas.has(chaveCat)) categoriasNovas.set(chaveCat, { nome: categoria, tipo });
+        }
+        return {
+          numero: r.numero, erros,
+          dados: {
+            item, qtd: qtd || 1, tipo: tipo || '', resp,
+            local: salasNovas.get(Fala.norm(local)) || local,
+            categoria: categoriasNovas.get(chaveCat)?.nome || categoria
+          }
+        };
+      });
+      imp.salasNovas = [...salasNovas.values()];
+      imp.categoriasNovas = [...categoriasNovas.values()];
+      desenharPreviaImportacao();
+    }
+
+    function desenharPreviaImportacao() {
+      const imp = inv.importacao;
+      const el = document.getElementById('inv-imp-previa');
+      const boas = imp.analisadas.filter(r => !r.erros.length);
+      const ruins = imp.analisadas.length - boas.length;
+      const botao = document.getElementById('inv-imp-botao');
+      botao.disabled = !boas.length;
+      document.getElementById('inv-imp-botao-texto').textContent = boas.length
+        ? `Cadastrar ${plural(boas.length, 'item', 'itens')}` : 'Cadastrar itens';
+
+      const novos = [];
+      if (imp.salasNovas?.length) novos.push(plural(imp.salasNovas.length, 'sala nova', 'salas novas') + ' (' + imp.salasNovas.slice(0, 3).join(', ') + (imp.salasNovas.length > 3 ? '…' : '') + ')');
+      if (imp.categoriasNovas?.length) novos.push(plural(imp.categoriasNovas.length, 'categoria nova', 'categorias novas'));
+      document.getElementById('inv-imp-criar-rotulo').classList.toggle('hidden', !novos.length);
+      document.getElementById('inv-imp-criar-texto').textContent = 'Adicionar às listas: ' + novos.join(' e ');
+
+      if (!imp.brutas.length) {
+        el.innerHTML = '<p class="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">A prévia aparece aqui.</p>';
+        return;
+      }
+      const excesso = imp.brutas.length > LIMITE_IMPORTACAO
+        ? `<p class="text-xs text-amber-700">O arquivo tem ${imp.brutas.length} linhas; só as ${LIMITE_IMPORTACAO} primeiras entram de cada vez.</p>` : '';
+      const unidades = boas.reduce((s, r) => s + r.dados.qtd, 0);
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span class="font-semibold text-emerald-700">${plural(boas.length, 'item pronto', 'itens prontos')} (${plural(unidades, 'unidade', 'unidades')})</span>
+          ${ruins ? `<span class="font-semibold text-rose-600">${plural(ruins, 'linha com problema', 'linhas com problema')} — não ${ruins === 1 ? 'será cadastrada' : 'serão cadastradas'}</span>` : ''}
+          <span class="text-slate-400">Lido como: ${esc(imp.formato)}</span>
+        </div>${excesso}
+        <div class="overflow-auto max-h-[45vh] border border-slate-200 rounded-xl">
+          <table class="w-full text-xs text-slate-700">
+            <thead class="sticky top-0 bg-slate-800 text-white"><tr>
+              <th class="px-2 py-2 text-center font-semibold">Linha</th>
+              <th class="px-2 py-2 text-left font-semibold">Descrição</th>
+              <th class="px-2 py-2 text-center font-semibold">Qtd</th>
+              <th class="px-2 py-2 text-left font-semibold">Sala/Local</th>
+              <th class="px-2 py-2 text-center font-semibold">Tipo</th>
+              <th class="px-2 py-2 text-center font-semibold">Categoria</th>
+              <th class="px-2 py-2 text-left font-semibold">Responsável</th>
+              <th class="px-2 py-2 text-left font-semibold">Situação</th>
+            </tr></thead>
+            <tbody>${imp.analisadas.map((r, k) => `
+              <tr class="${r.erros.length ? 'bg-rose-50' : k % 2 ? 'bg-slate-50' : ''} border-t border-slate-100">
+                <td class="px-2 py-1.5 text-center text-slate-400">${r.numero}</td>
+                <td class="px-2 py-1.5 min-w-[10rem] font-medium text-slate-900">${esc(r.dados.item) || '—'}</td>
+                <td class="px-2 py-1.5 text-center font-bold">${r.dados.qtd}</td>
+                <td class="px-2 py-1.5 whitespace-nowrap">${esc(r.dados.local) || '—'}</td>
+                <td class="px-2 py-1.5 text-center whitespace-nowrap">${esc(r.dados.tipo) || '—'}</td>
+                <td class="px-2 py-1.5 text-center whitespace-nowrap">${esc(r.dados.categoria)}</td>
+                <td class="px-2 py-1.5 whitespace-nowrap">${esc(r.dados.resp) || '—'}</td>
+                <td class="px-2 py-1.5 whitespace-nowrap ${r.erros.length ? 'text-rose-600 font-semibold' : 'text-emerald-700'}">${r.erros.length ? esc(r.erros.join('; ')) : 'OK'}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function confirmarImportacaoInventario() {
+      const imp = inv.importacao;
+      const boas = imp.analisadas.filter(r => !r.erros.length);
+      if (!boas.length) return;
+      const botao = document.getElementById('inv-imp-botao');
+      const textoBotao = document.getElementById('inv-imp-botao-texto');
+      botao.disabled = true;
+      let gravados = 0;
+      try {
+        // salas e categorias novas entram nas listas antes dos itens
+        if (document.getElementById('inv-imp-criar').checked) {
+          textoBotao.textContent = 'Criando salas e categorias...';
+          for (const nome of imp.salasNovas || []) await Repo.salvarSalaInventario(nome);
+          for (const c of imp.categoriasNovas || []) await Repo.salvarCategoriaInventario(c.nome, c.tipo);
+        }
+        const por = usuariaAtual?.email || '';
+        const LOTE = 200;
+        for (let i = 0; i < boas.length; i += LOTE) {
+          textoBotao.textContent = `Salvando ${Math.min(i + LOTE, boas.length)} de ${boas.length}...`;
+          const lote = boas.slice(i, i + LOTE);
+          const novos = await Repo.inserirInventario(lote.map(r => ({ ...r.dados, fala: '', por })));
+          inv.itens.push(...novos);
+          gravados += lote.length;
+        }
+        const resp = document.getElementById('inv-imp-resp').value.trim();
+        if (resp && !document.getElementById('inv-responsavel').value.trim()) {
+          document.getElementById('inv-responsavel').value = resp;
+          guardarPreferenciasInventario();
+        }
+        try { await carregarInventario(); } catch (e) { /* a lista local já tem os itens */ }
+        preencherSelectSalas();
+        preencherSelectCategorias();
+        fecharModal('modal-inv-importar');
+        const ruins = imp.analisadas.length - boas.length;
+        msgInventario(`${plural(gravados, 'item cadastrado', 'itens cadastrados')} de uma vez.` + (ruins ? ` ${plural(ruins, 'linha ficou', 'linhas ficaram')} de fora por problema.` : ''));
+        desenharInventario();
+      } catch (e) {
+        // o que já foi gravado sai da prévia, para não duplicar se a pessoa tentar de novo
+        if (gravados) {
+          const feitos = new Set(boas.slice(0, gravados));
+          imp.brutas = imp.brutas.filter((_, k) => !feitos.has(imp.analisadas[k]));
+        }
+        try { await carregarInventario(); } catch (e2) { /* sem conexão: fica o que já está na memória */ }
+        analisarImportacaoInventario();
+        desenharInventario();
+        avisar(`Não foi possível terminar: ${e.message}` + (gravados ? `\n\n${plural(gravados, 'item já foi salvo', 'itens já foram salvos')}; eles saíram da prévia. Toque em Cadastrar de novo para enviar o resto.` : ''));
+      } finally {
+        textoBotao.textContent = 'Cadastrar itens';
+        desenharPreviaImportacao();
+      }
+    }
+
+    function baixarModeloCsvInventario() {
+      const linhas = [
+        ['Descrição', 'Quantidade', 'Sala/Local', 'Tipo', 'Categoria', 'Responsável'],
+        ['Cadeira azul de plástico', '10', inv.salas[0]?.nome || 'Laboratório 3', 'Equipamento/Ferramenta', '', ''],
+        ['Papel A4 (resma)', '5', inv.salas[0]?.nome || 'Laboratório 3', 'Consumo', '', '']
+      ];
+      const csv = '﻿' + linhas.map(l => l.map(c => /[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(';')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'modelo_inventario.csv';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     /* ---------------- LISTA ---------------- */
