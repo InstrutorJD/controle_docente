@@ -672,10 +672,7 @@
   <div id="modal-inv-importar" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50">
     <div class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-4 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
       <div class="flex justify-between items-start gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-900">Cadastrar vários itens</h3>
-          <p class="text-[11px] text-slate-500">Envie um arquivo CSV ou cole uma lista. Nada é salvo antes de você conferir a prévia.</p>
-        </div>
+        <h3 class="text-sm font-bold text-slate-900">Cadastrar vários itens</h3>
         <button onclick="fecharModal('modal-inv-importar')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
 
@@ -684,22 +681,19 @@
           <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-200 hover:border-slate-400 hover:bg-slate-50 rounded-xl p-4 text-center cursor-pointer transition">
             <span data-icone="importar" data-classe="w-6 h-6 text-slate-500"></span>
             <span class="text-sm font-semibold text-slate-800">Escolher arquivo CSV</span>
-            <span id="inv-imp-arquivo-nome" class="text-[11px] text-slate-500">Separado por ponto e vírgula, vírgula ou tabulação</span>
+            <span id="inv-imp-arquivo-nome" class="hidden text-[11px] text-slate-500"></span>
             <input id="inv-imp-arquivo" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="lerArquivoImportacao(this)" class="sr-only">
           </label>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            Colunas reconhecidas: <b>Descrição</b> (ou Item), <b>Quantidade</b>, <b>Sala/Local</b>, <b>Tipo</b>, <b>Categoria</b>, <b>Responsável</b>. Só a descrição é obrigatória.
-            <button type="button" onclick="baixarModeloCsvInventario()" class="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Baixar modelo CSV</button>
-          </p>
+          <button type="button" onclick="baixarModeloCsvInventario()" class="text-[11px] font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Baixar modelo CSV</button>
         </div>
         <div>
-          <label for="inv-imp-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Ou cole aqui (uma linha por item, ou o conteúdo de um CSV)</label>
-          <textarea id="inv-imp-texto" rows="6" oninput="colarImportacaoInventario()" placeholder="10 cadeiras azuis&#10;2 projetores Epson&#10;Mesa do professor" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900 resize-y font-mono"></textarea>
+          <label for="inv-imp-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Ou cole uma lista</label>
+          <textarea id="inv-imp-texto" rows="4" oninput="colarImportacaoInventario()" placeholder="10 cadeiras azuis&#10;2 projetores Epson&#10;Mesa do professor" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900 resize-y font-mono"></textarea>
         </div>
       </div>
 
       <div class="bg-slate-50 rounded-xl p-3 space-y-2">
-        <p class="text-[11px] font-semibold text-slate-600">Para as linhas que vierem sem esses dados, usar:</p>
+        <p class="text-[11px] font-semibold text-slate-600">Quando a linha não informar:</p>
         <div class="grid gap-2 sm:grid-cols-3">
           <label class="text-[11px] text-slate-500 font-medium">Sala/Local
             <select id="inv-imp-sala" onchange="analisarImportacaoInventario()" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
@@ -3502,10 +3496,10 @@
       if (!inv.carregado) return avisar('O inventário ainda está carregando. Tente de novo em instantes.');
       inv.importacao = { brutas: [], analisadas: [] };
       document.getElementById('inv-imp-arquivo').value = '';
-      document.getElementById('inv-imp-arquivo-nome').textContent = 'Separado por ponto e vírgula, vírgula ou tabulação';
+      esconderNomeArquivoImportacao();
       document.getElementById('inv-imp-texto').value = '';
       // padrões = o que está no formulário
-      preencherSelect(document.getElementById('inv-imp-sala'), 'Sem sala padrão (obrigatória no CSV)',
+      preencherSelect(document.getElementById('inv-imp-sala'), 'Nenhuma',
         inv.salas.map(s => s.nome), document.getElementById('inv-sala').value);
       document.getElementById('inv-imp-tipo').value = inv.tipo;
       document.getElementById('inv-imp-resp').value = document.getElementById('inv-responsavel').value.trim();
@@ -3526,9 +3520,17 @@
       let texto;
       try { texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
       catch (e) { texto = new TextDecoder('windows-1252').decode(bytes); }
-      document.getElementById('inv-imp-arquivo-nome').textContent = arquivo.name;
+      const nome = document.getElementById('inv-imp-arquivo-nome');
+      nome.textContent = arquivo.name;
+      nome.classList.remove('hidden');
       document.getElementById('inv-imp-texto').value = '';
       carregarTextoImportacao(texto);
+    }
+
+    function esconderNomeArquivoImportacao() {
+      const nome = document.getElementById('inv-imp-arquivo-nome');
+      nome.textContent = '';
+      nome.classList.add('hidden');
     }
 
     let esperaColar = null;
@@ -3536,7 +3538,7 @@
       clearTimeout(esperaColar);
       esperaColar = setTimeout(() => {
         document.getElementById('inv-imp-arquivo').value = '';
-        document.getElementById('inv-imp-arquivo-nome').textContent = 'Separado por ponto e vírgula, vírgula ou tabulação';
+        esconderNomeArquivoImportacao();
         carregarTextoImportacao(document.getElementById('inv-imp-texto').value);
       }, 250);
     }
@@ -3612,7 +3614,7 @@
       document.getElementById('inv-imp-criar-texto').textContent = 'Adicionar às listas: ' + novos.join(' e ');
 
       if (!imp.brutas.length) {
-        el.innerHTML = '<p class="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">A prévia aparece aqui.</p>';
+        el.innerHTML = '';
         return;
       }
       const excesso = imp.brutas.length > LIMITE_IMPORTACAO
@@ -3621,8 +3623,8 @@
       el.innerHTML = `
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span class="font-semibold text-emerald-700">${plural(boas.length, 'item pronto', 'itens prontos')} (${plural(unidades, 'unidade', 'unidades')})</span>
-          ${ruins ? `<span class="font-semibold text-rose-600">${plural(ruins, 'linha com problema', 'linhas com problema')} — não ${ruins === 1 ? 'será cadastrada' : 'serão cadastradas'}</span>` : ''}
-          <span class="text-slate-400">Lido como: ${esc(imp.formato)}</span>
+          ${ruins ? `<span class="font-semibold text-rose-600">${ruins} com problema (${ruins === 1 ? 'fica' : 'ficam'} de fora)</span>` : ''}
+
         </div>${excesso}
         <div class="overflow-auto max-h-[45vh] border border-slate-200 rounded-xl">
           <table class="w-full text-xs text-slate-700">
