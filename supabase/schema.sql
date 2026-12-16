@@ -1,19 +1,28 @@
 -- =============================================================================
--- Escala Docente — schema do banco no Supabase (Postgres)
+-- Escala Docente — TODO o banco no Supabase (Postgres), num arquivo só:
+-- tabelas, permissões, tempo real e as contas de acesso.
 --
 -- Como usar:
---   Supabase > SQL Editor > New query > cole este arquivo inteiro > Run.
---   Pode ser executado de novo sem apagar dados (cria só o que faltar e
---   recria funções, gatilhos e policies).
+--   1. No fim do arquivo (bloco CONTAS), troque as senhas TROQUE-... e, se
+--      quiser, o prazo da conta do inventário.
+--   2. Supabase > SQL Editor > New query > cole este arquivo inteiro > Run.
+--   3. Não faça commit do arquivo com senha real (o repositório é público):
+--      depois de rodar, volte os textos TROQUE-... antes de salvar no Git.
 --
--- Depois rode supabase/usuarios_admin.sql (cria as administradoras) e,
--- no index.html, preencha SUPABASE_URL e SUPABASE_ANON_KEY
--- (Supabase > Project Settings > API).
+--   Pode ser executado de novo sem apagar dados: cria só o que faltar, recria
+--   funções, gatilhos e policies, e NÃO troca a senha de quem já existe.
+--   Conta nova com a senha ainda em TROQUE-... não é criada (aparece um aviso).
+--
+--   No index.html, SUPABASE_URL e SUPABASE_ANON_KEY vêm de
+--   Supabase > Project Settings > API.
 --
 -- Tabelas:
---   professores  — corpo docente, vínculo e carga horária
---   turmas       — turmas, turno, dias de aula e período (início/fim)
---   ausencias    — faltas/folgas/atestados e o substituto de cada uma
+--   professores            — corpo docente, vínculo e carga horária
+--   turmas                 — turmas, turno, dias de aula e período (início/fim)
+--   ausencias              — faltas/folgas/atestados e o substituto de cada uma
+--   inventario             — itens do inventário (só contas logadas veem)
+--   inventario_salas       — salas/locais cadastrados no inventário
+--   inventario_categorias  — categorias por tipo (Equipamento/Ferramenta, Consumo)
 -- =============================================================================
 
 
@@ -138,7 +147,7 @@ create trigger ausencias_atualizado_em
 --
 -- Leitura: qualquer pessoa com o link (chave anon) vê a escala.
 -- Inclusão, edição e exclusão: só administradoras logadas, isto é, usuárias
--- do Supabase Auth com app_metadata.role = 'admin' (ver supabase/usuarios_admin.sql).
+-- do Supabase Auth com app_metadata.role = 'admin' (ver bloco CONTAS no fim).
 -- O app_metadata só muda por SQL ou pelo painel do Supabase, nunca pelo navegador.
 -- -----------------------------------------------------------------------------
 alter table public.professores enable row level security;
@@ -194,6 +203,130 @@ create policy "ausencias: exclusão" on public.ausencias for delete to authentic
 
 
 -- -----------------------------------------------------------------------------
+-- INVENTÁRIO
+-- Itens lançados na aba Inventário (por voz ou digitados).
+-- Só contas logadas leem e gravam: administradoras e a conta temporária
+-- (app_metadata.role = 'inventario', válida até app_metadata.expira_em).
+-- Quem abre o link sem entrar não vê nada desta tabela.
+-- -----------------------------------------------------------------------------
+create table if not exists public.inventario (
+  id              bigint generated always as identity primary key,
+  local           text        not null default '',
+  item            text        not null,
+  quantidade      integer     not null default 1,
+  patrimonio      text,
+  estado          text,
+  fala            text,
+  registrado_por  text        not null default coalesce(auth.jwt() ->> 'email', ''),
+  criado_em       timestamptz not null default now(),
+  atualizado_em   timestamptz not null default now(),
+
+  constraint inventario_item_preenchido check (length(btrim(item)) > 0),
+  constraint inventario_quantidade_valida check (quantidade >= 0)
+);
+
+-- colunas do formulário por voz (add column: funciona também em banco já criado)
+alter table public.inventario add column if not exists tipo        text;
+alter table public.inventario add column if not exists categoria   text;
+alter table public.inventario add column if not exists responsavel text;
+alter table public.inventario drop constraint if exists inventario_tipo_valido;
+alter table public.inventario add constraint inventario_tipo_valido
+  check (tipo is null or tipo in ('Equipamento/Ferramenta', 'Consumo'));
+
+comment on table  public.inventario                is 'Inventário de bens por local.';
+comment on column public.inventario.item           is 'Descrição do item (transcrita da fala e conferida pela pessoa).';
+comment on column public.inventario.tipo           is 'Equipamento/Ferramenta ou Consumo.';
+comment on column public.inventario.categoria      is 'Nome da categoria (copiado de inventario_categorias na hora de salvar).';
+comment on column public.inventario.responsavel    is 'Nome digitado no aparelho: várias pessoas usam a mesma conta.';
+comment on column public.inventario.fala           is 'Frase original falada ou digitada que gerou o item.';
+comment on column public.inventario.registrado_por is 'E-mail de quem lançou (preenchido pelo banco).';
+
+create index if not exists inventario_local_idx on public.inventario (local);
+
+drop trigger if exists inventario_atualizado_em on public.inventario;
+create trigger inventario_atualizado_em
+  before update on public.inventario
+  for each row execute function public.definir_atualizado_em();
+
+-- true para administradora ou conta do inventário dentro do prazo
+-- (expira_em = último dia de acesso, AAAA-MM-DD, no horário de Brasília)
+create or replace function public.pode_inventariar()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(
+    (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    or (
+      (auth.jwt() -> 'app_metadata' ->> 'role') = 'inventario'
+      and (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'expira_em', '') = ''
+        or (now() at time zone 'America/Sao_Paulo')::date
+           <= left(auth.jwt() -> 'app_metadata' ->> 'expira_em', 10)::date
+      )
+    ),
+    false);
+$$;
+
+alter table public.inventario enable row level security;
+
+revoke all on public.inventario from anon;
+revoke usage on sequence public.inventario_id_seq from anon;
+grant select, insert, update, delete on public.inventario to authenticated;
+grant usage, select on sequence public.inventario_id_seq to authenticated;
+
+drop policy if exists "inventario: leitura"  on public.inventario;
+drop policy if exists "inventario: inclusão" on public.inventario;
+drop policy if exists "inventario: edição"   on public.inventario;
+drop policy if exists "inventario: exclusão" on public.inventario;
+create policy "inventario: leitura"  on public.inventario for select to authenticated using (public.pode_inventariar());
+create policy "inventario: inclusão" on public.inventario for insert to authenticated with check (public.pode_inventariar());
+create policy "inventario: edição"   on public.inventario for update to authenticated using (public.pode_inventariar()) with check (public.pode_inventariar());
+create policy "inventario: exclusão" on public.inventario for delete to authenticated using (public.pode_inventariar());
+
+-- Salas/locais e categorias cadastradas na própria tela do inventário.
+-- Os itens guardam o NOME (texto), então remover um cadastro não altera itens já salvos.
+-- Nome repetido é barrado sem diferenciar maiúsculas (dois aparelhos cadastrando ao mesmo tempo).
+create table if not exists public.inventario_salas (
+  id         bigint generated always as identity primary key,
+  nome       text        not null,
+  criado_em  timestamptz not null default now(),
+  constraint inventario_salas_nome_preenchido check (length(btrim(nome)) > 0)
+);
+create unique index if not exists inventario_salas_nome_unico on public.inventario_salas (lower(btrim(nome)));
+
+create table if not exists public.inventario_categorias (
+  id         bigint generated always as identity primary key,
+  nome       text        not null,
+  tipo       text        not null,
+  criado_em  timestamptz not null default now(),
+  constraint inventario_categorias_nome_preenchido check (length(btrim(nome)) > 0),
+  constraint inventario_categorias_tipo_valido check (tipo in ('Equipamento/Ferramenta', 'Consumo'))
+);
+create unique index if not exists inventario_categorias_nome_unico on public.inventario_categorias (tipo, lower(btrim(nome)));
+
+comment on table public.inventario_salas      is 'Salas/locais cadastrados no inventário.';
+comment on table public.inventario_categorias is 'Categorias de item, separadas por tipo (Equipamento/Ferramenta ou Consumo).';
+
+alter table public.inventario_salas      enable row level security;
+alter table public.inventario_categorias enable row level security;
+
+revoke all on public.inventario_salas, public.inventario_categorias from anon;
+revoke usage on sequence public.inventario_salas_id_seq, public.inventario_categorias_id_seq from anon;
+grant select, insert, update, delete on public.inventario_salas, public.inventario_categorias to authenticated;
+grant usage, select on sequence public.inventario_salas_id_seq, public.inventario_categorias_id_seq to authenticated;
+
+drop policy if exists "inventario_salas: acesso" on public.inventario_salas;
+create policy "inventario_salas: acesso" on public.inventario_salas for all to authenticated
+  using (public.pode_inventariar()) with check (public.pode_inventariar());
+
+drop policy if exists "inventario_categorias: acesso" on public.inventario_categorias;
+create policy "inventario_categorias: acesso" on public.inventario_categorias for all to authenticated
+  using (public.pode_inventariar()) with check (public.pode_inventariar());
+
+
+-- -----------------------------------------------------------------------------
 -- TEMPO REAL
 -- Quando alguém altera uma tabela, as outras telas abertas se atualizam sozinhas.
 -- -----------------------------------------------------------------------------
@@ -205,7 +338,7 @@ begin
     create publication supabase_realtime;
   end if;
 
-  foreach tabela in array array['professores', 'turmas', 'ausencias'] loop
+  foreach tabela in array array['professores', 'turmas', 'ausencias', 'inventario', 'inventario_salas', 'inventario_categorias'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tabela
@@ -215,3 +348,100 @@ begin
   end loop;
 end;
 $$;
+
+
+
+-- =============================================================================
+-- CONTAS (Supabase Auth)
+--
+--   admin       — Rosileia e Adriele: acesso total (escala e inventário).
+--   inventario  — conta TEMPORÁRIA, usada por várias pessoas ao mesmo tempo:
+--                 acesso total à aba Inventário; na Escala só consulta.
+--                 Depois do último dia (expira_em), o login é recusado e o banco
+--                 deixa de aceitar a conta. Os itens lançados continuam salvos.
+--
+-- Troque as senhas abaixo antes de rodar. Quem já existe não tem a senha
+-- trocada; só recebe de novo o papel, o nome e o prazo.
+-- Trocar senha depois: Authentication > Users > (conta) > definir nova senha.
+-- Desative cadastros públicos em Authentication > Sign In / Providers >
+-- Allow new users to sign up.
+-- =============================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+do $$
+declare
+  conta record;
+  novo_id uuid;
+begin
+  for conta in
+    select * from (values
+      -- e-mail                     nome                        papel         senha inicial                  último dia de acesso
+      ('rosileia@example.com',      'Rosileia',                 'admin',      'TROQUE-SENHA-ROSILEIA',       null),
+      ('adriele@example.com',       'Adriele',                  'admin',      'TROQUE-SENHA-ADRIELE',        null),
+      ('inventario@example.com',    'Inventário (temporário)',  'inventario', 'TROQUE-SENHA-INVENTARIO',     '2027-01-31')
+    ) as t(email, nome, papel, senha, expira_em)
+  loop
+    if not exists (select 1 from auth.users u where u.email = conta.email) then
+      if conta.senha like 'TROQUE-%' then
+        raise notice 'Conta % NÃO criada: troque a senha TROQUE-... no bloco CONTAS e rode de novo.', conta.email;
+        continue;
+      end if;
+
+      novo_id := gen_random_uuid();
+
+      insert into auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+        created_at, updated_at,
+        confirmation_token, recovery_token, email_change, email_change_token_new
+      ) values (
+        '00000000-0000-0000-0000-000000000000', novo_id, 'authenticated', 'authenticated',
+        conta.email, extensions.crypt(conta.senha, extensions.gen_salt('bf')),
+        now(),
+        jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email')),
+        '{}'::jsonb,
+        now(), now(),
+        '', '', '', ''
+      );
+
+      insert into auth.identities (
+        id, user_id, provider_id, provider, identity_data,
+        last_sign_in_at, created_at, updated_at
+      ) values (
+        gen_random_uuid(), novo_id, novo_id::text, 'email',
+        jsonb_build_object('sub', novo_id::text, 'email', conta.email, 'email_verified', true),
+        now(), now(), now()
+      );
+    end if;
+
+    -- papel, nome e prazo (também para quem já existia)
+    update auth.users u
+    set raw_app_meta_data = (coalesce(u.raw_app_meta_data, '{}'::jsonb) - 'expira_em')
+          || jsonb_build_object('role', conta.papel)
+          || case when conta.expira_em is null then '{}'::jsonb
+                  else jsonb_build_object('expira_em', conta.expira_em) end,
+        raw_user_meta_data = coalesce(u.raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('nome', conta.nome)
+    where u.email = conta.email;
+  end loop;
+end;
+$$;
+
+-- Conferência: lista as contas com papel e prazo
+select email,
+       raw_app_meta_data ->> 'role'      as papel,
+       raw_app_meta_data ->> 'expira_em' as expira_em,
+       raw_user_meta_data ->> 'nome'     as nome
+from auth.users
+where raw_app_meta_data ->> 'role' in ('admin', 'inventario')
+order by 2, 1;
+
+-- -----------------------------------------------------------------------------
+-- ENCERRAR A CONTA DO INVENTÁRIO ANTES DO PRAZO (opcional)
+-- Descomente e rode só estas linhas. Os itens lançados continuam salvos.
+-- Sessões já abertas perdem o acesso em até 1 hora (validade do token);
+-- para cortar na hora, apague a conta em Authentication > Users.
+-- -----------------------------------------------------------------------------
+-- update auth.users
+-- set raw_app_meta_data = raw_app_meta_data - 'role'
+-- where email = 'inventario@example.com';

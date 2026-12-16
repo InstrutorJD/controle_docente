@@ -36,7 +36,10 @@
     .dia-chip.ativo { background-color: #0f172a !important; color: white !important; }
     /* Permissões: .so-admin só aparece logada como administradora; .so-visitante, só deslogada */
     body:not(.admin) .so-admin { display: none !important; }
-    body.admin .so-visitante { display: none !important; }
+    /* .so-logado aparece para qualquer conta logada (administradora ou equipe do inventário) */
+    body:not(.logado) .so-logado { display: none !important; }
+    body.logado .so-visitante { display: none !important; }
+    .inv-tipo:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
 
     /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
     .item-menu { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569; text-align: left; transition: background-color .15s, color .15s; }
@@ -93,8 +96,11 @@
 
       <div class="space-y-0.5">
         <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Navegação</p>
-        <button onclick="acaoMenu(irParaEscala)" class="item-menu ativo" aria-current="page">
+        <button onclick="acaoMenu(irParaEscala)" data-tela="escala" class="item-menu ativo" aria-current="page">
           <span data-icone="calendario" data-classe="w-[18px] h-[18px]"></span> Escala
+        </button>
+        <button onclick="acaoMenu(() => mostrarTela('inventario'))" data-tela="inventario" class="item-menu so-logado">
+          <span data-icone="inventario" data-classe="w-[18px] h-[18px]"></span> Inventário
         </button>
         <button onclick="acaoMenu(abrirModalListaProfessores)" class="item-menu so-admin">
           <span data-icone="professores" data-classe="w-[18px] h-[18px]"></span> Professores
@@ -128,7 +134,7 @@
       <button onclick="acaoMenu(abrirModalLogin)" class="so-visitante item-menu border border-slate-200">
         <span data-icone="entrar" data-classe="w-[18px] h-[18px]"></span> Entrar
       </button>
-      <div class="so-admin flex items-center gap-2.5 px-1">
+      <div class="so-logado flex items-center gap-2.5 px-1">
         <span class="w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><span data-icone="usuaria" data-classe="w-4 h-4"></span></span>
         <span class="min-w-0 flex-1">
           <span id="nome-usuaria" class="block text-xs font-semibold text-slate-800 truncate"></span>
@@ -141,7 +147,7 @@
   </aside>
 
   <!-- CONTEÚDO -->
-  <div>
+  <div id="tela-escala">
   <div class="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
 
     <div id="topo-escala">
@@ -165,6 +171,99 @@
       <div id="calendar" class="min-h-[550px]"></div>
     </main>
 
+  </div>
+  </div>
+
+  <!-- TELA: INVENTÁRIO (só contas logadas) -->
+  <div id="tela-inventario" class="hidden">
+  <div class="max-w-3xl mx-auto p-4 md:p-6 space-y-4">
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Inventário</h1>
+        <p class="text-xs text-slate-500">Toque em Falar, descreva o item, confira e salve.</p>
+      </div>
+      <button id="inv-xls" onclick="baixarPlanilhaInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm disabled:opacity-40">
+        <span data-icone="baixar" data-classe="w-4 h-4"></span> Baixar planilha
+      </button>
+    </div>
+
+    <!-- FORMULÁRIO: novo item / edição -->
+    <section id="inv-form" class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="inv-form-titulo" class="text-sm font-bold text-slate-900">Novo item</h2>
+        <button id="inv-cancelar-edicao" onclick="limparFormInventario()" class="hidden text-xs font-medium text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-100">Cancelar edição</button>
+      </div>
+
+      <div>
+        <label for="inv-descricao" class="text-[11px] text-slate-500 font-medium block mb-1">Descrição do item</label>
+        <textarea id="inv-descricao" rows="3" oninput="atualizarBotoesInventario()" placeholder="Toque em Falar e descreva o item. Ex.: dez cadeiras azuis de plástico" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-base outline-none focus:ring-2 focus:ring-slate-900 resize-y"></textarea>
+        <p id="inv-msg" role="status" aria-live="polite" class="min-h-[1.25rem] mt-1 text-xs text-slate-500"></p>
+      </div>
+
+      <button id="inv-falar" onclick="falarDescricao()" class="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition">
+        <span data-icone="microfone" data-classe="w-5 h-5"></span> <span id="inv-falar-texto">Falar</span>
+      </button>
+      <div id="inv-acoes" class="hidden grid grid-cols-2 gap-2">
+        <button onclick="falarDescricao()" class="flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-100 text-slate-800 text-sm font-semibold py-3.5 rounded-xl transition">
+          <span data-icone="microfone" data-classe="w-4 h-4"></span> Editar / Falar de novo
+        </button>
+        <button id="inv-salvar" onclick="salvarItemInventario()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-50">
+          <span data-icone="salvar" data-classe="w-4 h-4"></span> Salvar
+        </button>
+      </div>
+
+      <div>
+        <span id="inv-qtd-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Quantidade</span>
+        <div class="flex items-center gap-2" role="group" aria-labelledby="inv-qtd-rotulo">
+          <button type="button" onclick="mudarQtdInventario(-1)" class="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-2xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Diminuir quantidade">−</button>
+          <input id="inv-qtd" type="number" inputmode="numeric" min="1" value="1" aria-label="Quantidade" class="w-24 h-12 text-center text-xl font-bold bg-slate-50 border-0 rounded-xl outline-none focus:ring-2 focus:ring-slate-900">
+          <button type="button" onclick="mudarQtdInventario(1)" class="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-2xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Aumentar quantidade">+</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="inv-sala" class="text-[11px] text-slate-500 font-medium block mb-1">Sala/Local</label>
+        <div class="flex gap-2">
+          <select id="inv-sala" onchange="guardarPreferenciasInventario()" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+          <button type="button" onclick="abrirCadastroInventario('sala')" class="shrink-0 flex items-center gap-1 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 rounded-lg" aria-label="Cadastrar ou remover salas">
+            <span data-icone="mais" data-classe="w-4 h-4"></span> Sala
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <span id="inv-tipo-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Tipo de item</span>
+        <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="inv-tipo-rotulo">
+          <button type="button" data-tipo="Equipamento/Ferramenta" onclick="escolherTipoInventario(this.dataset.tipo)" class="inv-tipo border border-slate-200 text-sm font-semibold py-2.5 rounded-lg">Equipamento/Ferramenta</button>
+          <button type="button" data-tipo="Consumo" onclick="escolherTipoInventario(this.dataset.tipo)" class="inv-tipo border border-slate-200 text-sm font-semibold py-2.5 rounded-lg">Consumo</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="inv-categoria" class="text-[11px] text-slate-500 font-medium block mb-1">Categoria</label>
+        <div class="flex gap-2">
+          <select id="inv-categoria" onchange="guardarPreferenciasInventario()" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+          <button type="button" onclick="abrirCadastroInventario('categoria')" class="shrink-0 flex items-center gap-1 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 rounded-lg" aria-label="Cadastrar ou remover categorias">
+            <span data-icone="mais" data-classe="w-4 h-4"></span> Categoria
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label for="inv-responsavel" class="text-[11px] text-slate-500 font-medium block mb-1">Seu nome <span class="font-normal text-slate-400">(fica salvo neste aparelho e vai para a planilha)</span></label>
+        <input id="inv-responsavel" onchange="guardarPreferenciasInventario()" autocomplete="name" placeholder="Quem está registrando" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+    </section>
+
+    <!-- LISTA -->
+    <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-2">
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
+        <span id="inv-total" class="flex-1 min-w-[10rem] text-xs text-slate-500"></span>
+        <input id="inv-busca" type="search" oninput="desenharInventario()" placeholder="Buscar item, sala, tipo ou nome" aria-label="Buscar no inventário" class="w-full sm:w-64 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+      </div>
+      <div id="inv-lista" class="divide-y divide-slate-100"></div>
+    </section>
   </div>
   </div>
 
@@ -505,7 +604,7 @@
       <div class="flex justify-between items-center">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Entrar</h3>
-          <p class="text-[11px] text-slate-500">Para cadastrar, editar, remover e ver a produtividade.</p>
+          <p class="text-[11px] text-slate-500">Administradoras e equipe do inventário.</p>
         </div>
         <button onclick="fecharModal('modal-login')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
       </div>
@@ -521,6 +620,25 @@
         <p id="login-erro" class="hidden text-[11px] text-rose-600"></p>
         <button type="submit" id="login-botao" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2.5 rounded-lg transition">Entrar</button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CADASTRO DE SALAS / CATEGORIAS DO INVENTÁRIO -->
+  <div id="modal-inv-cadastro" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <h3 id="inv-cad-titulo" class="text-sm font-bold text-slate-900"></h3>
+          <p id="inv-cad-sub" class="text-[11px] text-slate-500"></p>
+        </div>
+        <button onclick="fecharModal('modal-inv-cadastro')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
+      </div>
+      <form onsubmit="event.preventDefault(); adicionarCadastroInventario();" class="flex gap-2">
+        <input id="inv-cad-nome" autocomplete="off" aria-label="Nome" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        <button type="submit" id="inv-cad-botao" class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 rounded-lg disabled:opacity-50">Adicionar</button>
+      </form>
+      <p id="inv-cad-erro" class="hidden text-[11px] text-rose-600"></p>
+      <ul id="inv-cad-lista" class="divide-y divide-slate-100"></ul>
     </div>
   </div>
 
@@ -557,6 +675,10 @@
       fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
       editar: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
       excluir: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
+      inventario: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+      baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+      microfone: '<rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
+      salvar: '<path d="M20 6 9 17l-5-5"/>',
       anterior: '<path d="m15 18-6-6 6-6"/>',
       proximo: '<path d="m9 18 6-6-6-6"/>'
     };
@@ -601,10 +723,38 @@
       acao();
     }
 
-    // "Escala" é a própria página: fecha o menu e volta ao topo
+    // "Escala" é a tela inicial: mostra ela, fecha o menu e volta ao topo
     function irParaEscala() {
+      mostrarTela('escala');
+    }
+
+    /* ---------------- TELAS (Escala / Inventário) ---------------- */
+
+    let telaAtual = 'escala';
+    let telaDepoisDoLogin = null; // tela pedida antes de entrar na conta
+
+    function mostrarTela(nome) {
+      if (nome === 'inventario' && !usuariaAtual) {
+        telaDepoisDoLogin = 'inventario';
+        abrirModalLogin();
+        return;
+      }
+      telaAtual = nome;
+      document.getElementById('tela-escala').classList.toggle('hidden', nome !== 'escala');
+      document.getElementById('tela-inventario').classList.toggle('hidden', nome !== 'inventario');
+      document.querySelectorAll('[data-tela]').forEach(b => {
+        const ativo = b.dataset.tela === nome;
+        b.classList.toggle('ativo', ativo);
+        if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
       fecharMenu();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
+      if (nome === 'escala') {
+        pararMicrofone();
+        if (calendar) calendar.updateSize(); // o calendário não mede tamanho enquanto escondido
+      } else {
+        abrirInventario();
+      }
     }
 
     // true se alguma tela (modal) ou diálogo está aberto por cima do menu
@@ -806,8 +956,77 @@
 
       async excluirAusencia(id) {
         alterarLocal((banco) => { banco.ausencias = banco.ausencias.filter(a => a.id !== id); });
+      },
+
+      // Inventário: guardado à parte, em INVENTARIO_KEY
+      async listarInventario() {
+        return lerInventarioLocal().itens;
+      },
+
+      async inserirInventario(itens) {
+        const banco = lerInventarioLocal();
+        const agora = new Date().toISOString();
+        const novos = itens.map(i => ({ ...i, id: String(banco.proximoId++), criadoEm: agora }));
+        banco.itens.push(...novos);
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+        return novos;
+      },
+
+      async atualizarInventario(id, campos) {
+        const banco = lerInventarioLocal();
+        const item = banco.itens.find(x => x.id === id);
+        if (!item) throw new Error('item não encontrado');
+        Object.assign(item, campos);
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      async excluirInventario(id) {
+        const banco = lerInventarioLocal();
+        banco.itens = banco.itens.filter(x => x.id !== id);
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      async listarCadastrosInventario() {
+        const { salas, categorias } = lerInventarioLocal();
+        return { salas, categorias };
+      },
+
+      async salvarSalaInventario(nome) {
+        const banco = lerInventarioLocal();
+        banco.salas.push({ id: String(banco.proximoId++), nome });
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      async excluirSalaInventario(id) {
+        const banco = lerInventarioLocal();
+        banco.salas = banco.salas.filter(x => x.id !== id);
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      async salvarCategoriaInventario(nome, tipo) {
+        const banco = lerInventarioLocal();
+        banco.categorias.push({ id: String(banco.proximoId++), nome, tipo });
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      async excluirCategoriaInventario(id) {
+        const banco = lerInventarioLocal();
+        banco.categorias = banco.categorias.filter(x => x.id !== id);
+        localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
       }
     };
+
+    const INVENTARIO_KEY = 'escala-docente:inventario';
+
+    function lerInventarioLocal() {
+      const lista = (v) => Array.isArray(v) ? v : [];
+      try {
+        const dados = JSON.parse(localStorage.getItem(INVENTARIO_KEY)) || {};
+        return { itens: lista(dados.itens), salas: lista(dados.salas), categorias: lista(dados.categorias), proximoId: dados.proximoId || 1 };
+      } catch (e) {
+        return { itens: [], salas: [], categorias: [], proximoId: 1 };
+      }
+    }
 
     /* ---------------- REPOSITÓRIO SUPABASE ---------------- */
 
@@ -844,6 +1063,11 @@
         id: String(r.id), professorId: String(r.professor_id),
         dataInicio: r.data_inicio, dataFim: r.data_fim, turno: r.turno, tipo: r.tipo,
         substitutoId: r.substituto_id ? String(r.substituto_id) : null
+      }),
+      inventario: (r) => ({
+        id: String(r.id), local: r.local || '', item: r.item, qtd: r.quantidade,
+        tipo: r.tipo || '', categoria: r.categoria || '', resp: r.responsavel || '',
+        fala: r.fala || '', por: r.registrado_por || '', criadoEm: r.criado_em
       })
     };
 
@@ -869,6 +1093,17 @@
         if (d.turno !== undefined) c.turno = d.turno;
         if (d.tipo !== undefined) c.tipo = d.tipo;
         if (d.substitutoId !== undefined) c.substituto_id = idOuNull(d.substitutoId);
+        return c;
+      },
+      inventario: (d) => {
+        const c = {};
+        if (d.local !== undefined) c.local = d.local || '';
+        if (d.item !== undefined) c.item = d.item;
+        if (d.qtd !== undefined) c.quantidade = d.qtd;
+        if (d.tipo !== undefined) c.tipo = d.tipo || null;
+        if (d.categoria !== undefined) c.categoria = d.categoria || null;
+        if (d.resp !== undefined) c.responsavel = d.resp || null;
+        if (d.fala !== undefined) c.fala = d.fala || null;
         return c;
       }
     };
@@ -927,6 +1162,69 @@
         checar(await sb.from('ausencias').delete().eq('id', id));
       },
 
+      // Inventário: o banco só entrega e aceita para contas logadas (ver pode_inventariar no schema).
+      // Busca em páginas de 1000, o limite de cada resposta da API.
+      async listarInventario() {
+        const itens = [];
+        for (let de = 0; ; de += 1000) {
+          const pagina = checar(await sb.from('inventario').select('*').order('id').range(de, de + 999));
+          itens.push(...pagina.map(doBanco.inventario));
+          if (pagina.length < 1000) return itens;
+        }
+      },
+
+      async inserirInventario(itens) {
+        return checar(await sb.from('inventario').insert(itens.map(paraBanco.inventario)).select())
+          .map(doBanco.inventario);
+      },
+
+      async atualizarInventario(id, campos) {
+        checar(await sb.from('inventario').update(paraBanco.inventario(campos)).eq('id', id));
+      },
+
+      async excluirInventario(id) {
+        checar(await sb.from('inventario').delete().eq('id', id));
+      },
+
+      async listarCadastrosInventario() {
+        const [s, c] = await Promise.all([
+          sb.from('inventario_salas').select('id, nome'),
+          sb.from('inventario_categorias').select('id, nome, tipo')
+        ]);
+        return {
+          salas: checar(s).map(r => ({ id: String(r.id), nome: r.nome })),
+          categorias: checar(c).map(r => ({ id: String(r.id), nome: r.nome, tipo: r.tipo }))
+        };
+      },
+
+      // Nome repetido (outro aparelho cadastrou o mesmo nome agora há pouco) não é erro
+      async salvarSalaInventario(nome) {
+        const { error } = await sb.from('inventario_salas').insert({ nome });
+        if (error && error.code !== '23505') throw new Error(error.message);
+      },
+
+      async excluirSalaInventario(id) {
+        checar(await sb.from('inventario_salas').delete().eq('id', id));
+      },
+
+      async salvarCategoriaInventario(nome, tipo) {
+        const { error } = await sb.from('inventario_categorias').insert({ nome, tipo });
+        if (error && error.code !== '23505') throw new Error(error.message);
+      },
+
+      async excluirCategoriaInventario(id) {
+        checar(await sb.from('inventario_categorias').delete().eq('id', id));
+      },
+
+      assinarInventario(aoMudar) {
+        let espera;
+        const disparar = () => { clearTimeout(espera); espera = setTimeout(aoMudar, 500); };
+        const canal = sb.channel('inventario');
+        ['inventario', 'inventario_salas', 'inventario_categorias'].forEach(tabela =>
+          canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, disparar));
+        canal.subscribe();
+      },
+
       // Tempo real: chama aoMudar quando qualquer pessoa altera alguma tabela
       assinarMudancas(aoMudar) {
         let espera;
@@ -951,7 +1249,7 @@
        Só administradoras cadastram, editam, removem e veem a Produtividade.
        Quem não está logado só consulta a escala.
          - Supabase: login real pelo Supabase Auth; o banco só aceita gravação
-           de quem tem app_metadata.role = 'admin' (supabase/usuarios_admin.sql).
+           de quem tem app_metadata.role = 'admin' (bloco CONTAS do supabase/schema.sql).
          - Navegador (sem Supabase): a conferência da senha é feita na própria
            página, então serve só para separar as telas, NÃO protege os dados.
        ========================================================================== */
@@ -960,25 +1258,51 @@
     // senhaHash = SHA-256 da senha, em hexadecimal. Vazio = login desativado neste modo.
     // O repositório é público: não use aqui a mesma senha do Supabase.
     // Para gerar no console do navegador: await sha256('sua-senha')
+    // papel 'admin' = acesso total; 'inventario' = só a aba Inventário, até expiraEm (AAAA-MM-DD, inclusive).
     const ADMINS_LOCAIS = [
-      { nome: 'Rosileia', email: 'rosileia@example.com', senhaHash: '' },
-      { nome: 'Adriele',  email: 'adriele@example.com',  senhaHash: '' }
+      { nome: 'Rosileia', email: 'rosileia@example.com', senhaHash: '', papel: 'admin' },
+      { nome: 'Adriele',  email: 'adriele@example.com',  senhaHash: '', papel: 'admin' },
+      { nome: 'Inventário (temporário)', email: 'inventario@example.com', senhaHash: '', papel: 'inventario', expiraEm: '' }
     ];
     const CHAVE_SESSAO = 'escala-docente:sessao';
 
-    let usuariaAtual = null; // { nome, email } quando há administradora logada
+    let usuariaAtual = null; // { nome, email, papel } quando há alguém logado
 
-    function ehAdmin() { return !!usuariaAtual; }
+    function ehAdmin() { return usuariaAtual?.papel === 'admin'; }
+
+    // Conta temporária: vale até o fim do dia de expiraEm (vazio = sem prazo)
+    function acessoExpirado(expiraEm) {
+      return !!expiraEm && hojeLocalISO() > String(expiraEm).slice(0, 10);
+    }
+
+    // 'admin', 'inventario' ou null (sem acesso ou acesso temporário vencido)
+    function papelDaConta(papel, expiraEm) {
+      if (papel === 'admin') return 'admin';
+      if (papel === 'inventario' && !acessoExpirado(expiraEm)) return 'inventario';
+      return null;
+    }
 
     async function sha256(texto) {
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
       return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    // Converte o usuário do Supabase Auth em usuária do app (só se for admin)
+    // Converte o usuário do Supabase Auth em usuária do app (admin ou inventário dentro do prazo)
     function usuariaDoSupabase(user) {
-      if (!user || user.app_metadata?.role !== 'admin') return null;
-      return { nome: user.user_metadata?.nome || user.email, email: user.email };
+      const papel = papelDaConta(user?.app_metadata?.role, user?.app_metadata?.expira_em);
+      if (!papel) return null;
+      return { nome: user.user_metadata?.nome || user.email, email: user.email, papel };
+    }
+
+    function motivoSemAcesso(papel, expiraEm) {
+      return papel === 'inventario' && acessoExpirado(expiraEm)
+        ? 'O acesso temporário desta conta terminou em ' + String(expiraEm).slice(0, 10).split('-').reverse().join('/') + '.'
+        : 'Esta conta não tem acesso ao sistema.';
+    }
+
+    function usuariaLocal(admin) {
+      const papel = admin && papelDaConta(admin.papel, admin.expiraEm);
+      return papel ? { nome: admin.nome, email: admin.email, papel } : null;
     }
 
     const Auth = {
@@ -994,8 +1318,7 @@
         } else {
           let email = null;
           try { email = localStorage.getItem(CHAVE_SESSAO); } catch (e) { /* sem armazenamento */ }
-          const admin = ADMINS_LOCAIS.find(a => a.email === email);
-          usuariaAtual = admin ? { nome: admin.nome, email: admin.email } : null;
+          usuariaAtual = usuariaLocal(ADMINS_LOCAIS.find(a => a.email === email));
         }
       },
 
@@ -1012,13 +1335,14 @@
           const usuaria = usuariaDoSupabase(data.user);
           if (!usuaria) {
             await sb.auth.signOut();
-            throw new Error('Esta conta não é de administradora.');
+            throw new Error(motivoSemAcesso(data.user?.app_metadata?.role, data.user?.app_metadata?.expira_em));
           }
           usuariaAtual = usuaria;
         } else {
           const admin = ADMINS_LOCAIS.find(a => a.email === email);
           if (!admin || !admin.senhaHash || admin.senhaHash !== await sha256(senha)) throw new Error('E-mail ou senha incorretos.');
-          usuariaAtual = { nome: admin.nome, email: admin.email };
+          usuariaAtual = usuariaLocal(admin);
+          if (!usuariaAtual) throw new Error(motivoSemAcesso(admin.papel, admin.expiraEm));
           try { localStorage.setItem(CHAVE_SESSAO, admin.email); } catch (e) { /* sem armazenamento */ }
         }
       },
@@ -1037,8 +1361,19 @@
     // Mostra/esconde o que depende de permissão e redesenha listas abertas
     function aplicarPermissoes() {
       document.body.classList.toggle('admin', ehAdmin());
+      document.body.classList.toggle('logado', !!usuariaAtual);
       document.getElementById('nome-usuaria').textContent = usuariaAtual ? usuariaAtual.nome : '';
       if (!ehAdmin()) MODAIS_ADMIN.forEach(fecharModal);
+      // Saiu da conta: o inventário some da tela e da memória
+      if (!usuariaAtual) {
+        inv.itens = [];
+        inv.salas = [];
+        inv.categorias = [];
+        inv.carregado = false;
+        fecharModal('modal-inv-cadastro');
+        limparFormInventario();
+        if (telaAtual === 'inventario') mostrarTela('escala');
+      }
       const aberto = (id) => !document.getElementById(id).classList.contains('hidden');
       if (aberto('modal-pendencias')) abrirModalPendencias();
       if (aberto('modal-turmas-orfas')) abrirModalTurmasOrfas();
@@ -1069,6 +1404,9 @@
         await Auth.entrar(document.getElementById('login-email').value, document.getElementById('login-senha').value);
         fecharModal('modal-login');
         aplicarPermissoes();
+        // a conta do inventário vai direto para a aba dela
+        if (telaDepoisDoLogin === 'inventario' || usuariaAtual?.papel === 'inventario') mostrarTela('inventario');
+        telaDepoisDoLogin = null;
       } catch (e) {
         erro.textContent = e.message;
         erro.classList.remove('hidden');
@@ -1590,6 +1928,9 @@
         atualizarBadgeTurmasOrfas();
         atualizarCalendario();
       }, 60 * 1000);
+
+      // A conta do inventário já abre na aba dela
+      if (usuariaAtual?.papel === 'inventario') mostrarTela('inventario');
 
       document.getElementById('overlay-carregando').classList.add('hidden');
     });
@@ -2485,6 +2826,624 @@
       atualizarPainelStatus(dataSelecionadaAtual);
       atualizarBadgePendencias();
       fecharModal('modal');
+    }
+
+    /* ==========================================================================
+       INVENTÁRIO
+       Aba para qualquer conta logada (administradoras e a conta temporária
+       do inventário, que várias pessoas usam ao mesmo tempo). A pessoa fala,
+       confere o texto transcrito, ajusta quantidade, sala, tipo e categoria
+       e salva. Tudo sai numa planilha .xlsx com um resumo por sala.
+       ========================================================================== */
+
+    const TIPOS_INVENTARIO = ['Equipamento/Ferramenta', 'Consumo'];
+
+    const inv = {
+      itens: [],          // itens, no formato do app (ver doBanco.inventario)
+      salas: [],          // [{ id, nome }]
+      categorias: [],     // [{ id, nome, tipo }]
+      carregado: false,
+      assinado: false,    // tempo real do inventário já ligado
+      tipo: TIPOS_INVENTARIO[0],
+      editandoId: null,   // item carregado no formulário para edição
+      falaOriginal: '',   // o que o reconhecimento de voz entendeu, antes de qualquer correção
+      cadastro: null      // 'sala' | 'categoria', no modal de cadastro
+    };
+
+    // Sala, tipo, categoria e nome ficam lembrados em cada aparelho
+    // (todo mundo usa a mesma conta, então isso não pode ir para o banco)
+    const CHAVE_PREF_INV = 'escala-docente:inventario-preferencias';
+
+    function msgInventario(texto, erro) {
+      const el = document.getElementById('inv-msg');
+      el.textContent = texto;
+      el.className = 'min-h-[1.25rem] mt-1 text-xs ' + (erro ? 'text-rose-600' : 'text-slate-500');
+    }
+
+    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+
+    async function carregarInventario() {
+      const [itens, cadastros] = await Promise.all([Repo.listarInventario(), Repo.listarCadastrosInventario()]);
+      inv.itens = itens;
+      inv.salas = cadastros.salas.sort(porNome);
+      inv.categorias = cadastros.categorias.sort(porNome);
+      inv.carregado = true;
+    }
+
+    async function abrirInventario() {
+      const form = document.getElementById('inv-form');
+      if (!form.dataset.pronto) {
+        form.dataset.pronto = '1';
+        let pref = {};
+        try { pref = JSON.parse(localStorage.getItem(CHAVE_PREF_INV)) || {}; } catch (e) { /* sem armazenamento */ }
+        if (TIPOS_INVENTARIO.includes(pref.tipo)) inv.tipo = pref.tipo;
+        document.getElementById('inv-responsavel').value = pref.responsavel || '';
+        form.dataset.salaInicial = pref.sala || '';
+        form.dataset.categoriaInicial = pref.categoria || '';
+      }
+      if (!inv.carregado) {
+        msgInventario('Carregando o inventário...');
+        try {
+          await carregarInventario();
+          msgInventario('');
+        } catch (e) {
+          msgInventario('Não foi possível carregar o inventário: ' + e.message, true);
+        }
+      }
+      // escolhas lembradas do aparelho, só na primeira vez (as listas já precisam estar carregadas)
+      if (form.dataset.salaInicial !== undefined) {
+        preencherSelectSalas(form.dataset.salaInicial);
+        escolherTipoInventario(inv.tipo, form.dataset.categoriaInicial);
+        delete form.dataset.salaInicial;
+        delete form.dataset.categoriaInicial;
+      } else {
+        preencherSelectSalas();
+        preencherSelectCategorias();
+      }
+      atualizarBotoesInventario();
+      desenharInventario();
+
+      // Supabase: o que os outros aparelhos lançam aparece sozinho
+      if (USAR_SUPABASE && !inv.assinado) {
+        inv.assinado = true;
+        RepoSupabase.assinarInventario(async () => {
+          if (!usuariaAtual) return;
+          try {
+            await carregarInventario();
+            preencherSelectSalas();
+            preencherSelectCategorias();
+            if (telaAtual === 'inventario') desenharInventario();
+            if (!document.getElementById('modal-inv-cadastro').classList.contains('hidden')) desenharCadastroInventario();
+          } catch (e) { console.error('Falha ao atualizar o inventário', e); }
+        });
+      }
+    }
+
+    function guardarPreferenciasInventario() {
+      try {
+        localStorage.setItem(CHAVE_PREF_INV, JSON.stringify({
+          sala: document.getElementById('inv-sala').value,
+          tipo: inv.tipo,
+          categoria: document.getElementById('inv-categoria').value,
+          responsavel: document.getElementById('inv-responsavel').value.trim()
+        }));
+      } catch (e) { /* sem armazenamento */ }
+    }
+
+    /* ---------------- FORMULÁRIO ---------------- */
+
+    // Opções de um <select>; um valor que não está mais na lista (sala removida) continua visível
+    function preencherSelect(select, vazio, nomes, valor) {
+      if (valor && !nomes.some(n => n === valor)) nomes = [valor, ...nomes];
+      select.innerHTML = `<option value="">${esc(vazio)}</option>` +
+        nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      select.value = valor || '';
+    }
+
+    function preencherSelectSalas(valor = document.getElementById('inv-sala').value) {
+      preencherSelect(document.getElementById('inv-sala'),
+        inv.salas.length ? 'Escolha a sala/local' : 'Cadastre uma sala no botão ao lado', inv.salas.map(s => s.nome), valor);
+    }
+
+    function preencherSelectCategorias(valor = document.getElementById('inv-categoria').value) {
+      preencherSelect(document.getElementById('inv-categoria'), 'Sem categoria',
+        inv.categorias.filter(c => c.tipo === inv.tipo).map(c => c.nome), valor);
+    }
+
+    function escolherTipoInventario(tipo, categoria = '') {
+      if (!TIPOS_INVENTARIO.includes(tipo)) return;
+      const mudou = tipo !== inv.tipo;
+      inv.tipo = tipo;
+      document.querySelectorAll('.inv-tipo').forEach(b => {
+        const ativo = b.dataset.tipo === tipo;
+        b.setAttribute('aria-pressed', ativo);
+        b.classList.toggle('bg-slate-900', ativo);
+        b.classList.toggle('text-white', ativo);
+        b.classList.toggle('border-slate-900', ativo);
+        b.classList.toggle('text-slate-700', !ativo);
+      });
+      // cada tipo tem as próprias categorias: ao trocar de tipo, a categoria volta para "sem categoria"
+      preencherSelectCategorias(categoria || (mudou ? '' : undefined));
+      guardarPreferenciasInventario();
+    }
+
+    function lerQtdInventario() {
+      const v = parseInt(document.getElementById('inv-qtd').value, 10);
+      return v >= 1 ? v : 1;
+    }
+
+    function mudarQtdInventario(delta) {
+      document.getElementById('inv-qtd').value = Math.max(1, lerQtdInventario() + delta);
+    }
+
+    // "Falar" sem texto; "Editar / Falar de novo" e "Salvar" quando já há descrição
+    function atualizarBotoesInventario() {
+      const temTexto = !!document.getElementById('inv-descricao').value.trim();
+      const ouvindo = mic.ligado;
+      document.getElementById('inv-falar').classList.toggle('hidden', temTexto && !ouvindo);
+      document.getElementById('inv-acoes').classList.toggle('hidden', !temTexto || ouvindo);
+      document.getElementById('inv-falar').classList.toggle('bg-rose-600', ouvindo);
+      document.getElementById('inv-falar').classList.toggle('hover:bg-rose-700', ouvindo);
+      document.getElementById('inv-falar-texto').textContent = ouvindo ? 'Parar' : 'Falar';
+    }
+
+    function limparFormInventario() {
+      inv.editandoId = null;
+      inv.falaOriginal = '';
+      document.getElementById('inv-descricao').value = '';
+      document.getElementById('inv-qtd').value = 1;
+      document.getElementById('inv-form-titulo').textContent = 'Novo item';
+      document.getElementById('inv-cancelar-edicao').classList.add('hidden');
+      document.getElementById('inv-form').classList.remove('ring-2', 'ring-amber-400');
+      atualizarBotoesInventario();
+    }
+
+    // Texto transcrito: um número no começo vira a quantidade ("dez cadeiras azuis" → 10, "Cadeiras azuis")
+    function aplicarTranscricao(texto) {
+      inv.falaOriginal = texto;
+      const { qtd, resto } = Fala.quantidadeInicial(texto);
+      document.getElementById('inv-descricao').value = Fala.cap(resto || texto);
+      if (qtd) document.getElementById('inv-qtd').value = qtd;
+      atualizarBotoesInventario();
+      msgInventario('Confira o texto (dá para tocar nele e corrigir), ajuste a quantidade e toque em Salvar.');
+    }
+
+    async function salvarItemInventario() {
+      const descricao = Fala.limpa(document.getElementById('inv-descricao').value);
+      const local = document.getElementById('inv-sala').value;
+      const categoria = document.getElementById('inv-categoria').value;
+      const responsavel = document.getElementById('inv-responsavel').value.trim();
+      if (!descricao) return msgInventario('Fale ou digite a descrição do item.', true);
+      if (!local) {
+        document.getElementById('inv-sala').focus();
+        return msgInventario(inv.salas.length ? 'Escolha a sala/local.' : 'Cadastre a sala/local no botão “+ Sala”.', true);
+      }
+      if (!responsavel) {
+        document.getElementById('inv-responsavel').focus();
+        return msgInventario('Preencha o seu nome (fica salvo neste aparelho).', true);
+      }
+      guardarPreferenciasInventario();
+
+      const dados = { item: Fala.cap(descricao), qtd: lerQtdInventario(), local, tipo: inv.tipo, categoria, resp: responsavel };
+      const botao = document.getElementById('inv-salvar');
+      botao.disabled = true;
+      try {
+        if (inv.editandoId) {
+          await Repo.atualizarInventario(inv.editandoId, dados);
+          Object.assign(inv.itens.find(x => x.id === inv.editandoId) || {}, dados);
+          msgInventario('Alterado: ' + dados.qtd + ' × ' + dados.item + ' (' + local + ')');
+        } else {
+          const [gravado] = await Repo.inserirInventario([{ ...dados, fala: inv.falaOriginal, por: usuariaAtual?.email || '' }]);
+          inv.itens.push(gravado);
+          msgInventario('Salvo: ' + dados.qtd + ' × ' + dados.item + ' (' + local + '). Pode falar o próximo.');
+        }
+        const mensagem = document.getElementById('inv-msg').textContent;
+        limparFormInventario();
+        msgInventario(mensagem);
+        desenharInventario();
+      } catch (e) {
+        msgInventario('Não foi possível salvar: ' + e.message, true);
+      } finally {
+        botao.disabled = false;
+      }
+    }
+
+    function editarItemInventario(id) {
+      const r = inv.itens.find(x => x.id === id);
+      if (!r) return;
+      pararMicrofone();
+      inv.editandoId = id;
+      inv.falaOriginal = r.fala || '';
+      document.getElementById('inv-descricao').value = r.item;
+      document.getElementById('inv-qtd').value = r.qtd || 1;
+      preencherSelectSalas(r.local);
+      if (TIPOS_INVENTARIO.includes(r.tipo)) escolherTipoInventario(r.tipo, r.categoria);
+      else preencherSelectCategorias(r.categoria);
+      document.getElementById('inv-form-titulo').textContent = 'Editando item';
+      document.getElementById('inv-cancelar-edicao').classList.remove('hidden');
+      document.getElementById('inv-form').classList.add('ring-2', 'ring-amber-400');
+      atualizarBotoesInventario();
+      msgInventario('Altere o que precisar e toque em Salvar.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function excluirItemInventario(id) {
+      const r = inv.itens.find(x => x.id === id);
+      if (!r || !await confirmar(`Remover ${r.qtd} × ${r.item}${r.local ? ' (' + r.local + ')' : ''}?`)) return;
+      try {
+        await Repo.excluirInventario(id);
+        inv.itens = inv.itens.filter(x => x.id !== id);
+        if (inv.editandoId === id) limparFormInventario();
+        desenharInventario();
+      } catch (e) {
+        msgInventario('Não foi possível remover: ' + e.message, true);
+      }
+    }
+
+    /* ---------------- CADASTRO DE SALAS E CATEGORIAS ---------------- */
+
+    function abrirCadastroInventario(qual) {
+      inv.cadastro = qual;
+      const sala = qual === 'sala';
+      document.getElementById('inv-cad-titulo').textContent = sala ? 'Salas/Locais' : 'Categorias de ' + inv.tipo;
+      document.getElementById('inv-cad-sub').textContent = sala
+        ? 'Cadastre aqui onde os itens ficam. Vale para todos os aparelhos.'
+        : 'As categorias são separadas por tipo. Para outro tipo, troque o tipo no formulário.';
+      document.getElementById('inv-cad-nome').placeholder = sala ? 'Ex.: Laboratório 3' : (inv.tipo === 'Consumo' ? 'Ex.: Papelaria' : 'Ex.: Ferramenta elétrica');
+      document.getElementById('inv-cad-nome').value = '';
+      document.getElementById('inv-cad-erro').classList.add('hidden');
+      desenharCadastroInventario();
+      document.getElementById('modal-inv-cadastro').classList.remove('hidden');
+      document.getElementById('inv-cad-nome').focus();
+    }
+
+    function listaDoCadastro() {
+      return inv.cadastro === 'sala' ? inv.salas : inv.categorias.filter(c => c.tipo === inv.tipo);
+    }
+
+    function desenharCadastroInventario() {
+      const lista = listaDoCadastro();
+      document.getElementById('inv-cad-lista').innerHTML = lista.length
+        ? lista.map(c => `
+          <li class="flex items-center justify-between gap-2 py-2">
+            <span class="text-sm text-slate-800 truncate">${esc(c.nome)}</span>
+            <button onclick="removerCadastroInventario('${esc(c.id)}')" class="botao-icone w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Remover ${esc(c.nome)}">${icone('excluir', 'w-4 h-4')}</button>
+          </li>`).join('')
+        : '<li class="py-4 text-center text-xs text-slate-400">Nenhum cadastro ainda.</li>';
+    }
+
+    async function adicionarCadastroInventario() {
+      const nome = Fala.limpa(document.getElementById('inv-cad-nome').value);
+      const erro = document.getElementById('inv-cad-erro');
+      erro.classList.add('hidden');
+      if (!nome) return;
+      const existente = listaDoCadastro().find(c => Fala.norm(c.nome) === Fala.norm(nome));
+      const botao = document.getElementById('inv-cad-botao');
+      botao.disabled = true;
+      try {
+        // já existe (às vezes outro aparelho acabou de cadastrar): só seleciona
+        if (!existente) {
+          if (inv.cadastro === 'sala') await Repo.salvarSalaInventario(nome);
+          else await Repo.salvarCategoriaInventario(nome, inv.tipo);
+          await carregarInventario();
+        }
+        const nomeFinal = existente ? existente.nome
+          : (listaDoCadastro().find(c => Fala.norm(c.nome) === Fala.norm(nome)) || { nome }).nome;
+        if (inv.cadastro === 'sala') preencherSelectSalas(nomeFinal); else preencherSelectCategorias(nomeFinal);
+        guardarPreferenciasInventario();
+        fecharModal('modal-inv-cadastro');
+        msgInventario((inv.cadastro === 'sala' ? 'Sala/local' : 'Categoria') + ' escolhida: ' + nomeFinal);
+      } catch (e) {
+        erro.textContent = 'Não foi possível cadastrar: ' + e.message;
+        erro.classList.remove('hidden');
+      } finally {
+        botao.disabled = false;
+      }
+    }
+
+    async function removerCadastroInventario(id) {
+      const c = listaDoCadastro().find(x => x.id === id);
+      if (!c) return;
+      if (!await confirmar(`Remover “${c.nome}” da lista? Os itens já salvos com esse nome continuam como estão.`)) return;
+      try {
+        if (inv.cadastro === 'sala') await Repo.excluirSalaInventario(id);
+        else await Repo.excluirCategoriaInventario(id);
+        await carregarInventario();
+        preencherSelectSalas();
+        preencherSelectCategorias();
+        desenharCadastroInventario();
+      } catch (e) {
+        const erro = document.getElementById('inv-cad-erro');
+        erro.textContent = 'Não foi possível remover: ' + e.message;
+        erro.classList.remove('hidden');
+      }
+    }
+
+    /* ---------------- LISTA ---------------- */
+
+    const LIMITE_LISTA = 300; // acima disso a lista pede uma busca; a planilha sai completa
+
+    function totalUnidades(itens) {
+      return itens.reduce((soma, r) => soma + (Number(r.qtd) || 0), 0);
+    }
+
+    function desenharInventario() {
+      const lista = document.getElementById('inv-lista');
+      const busca = Fala.norm(document.getElementById('inv-busca').value.trim());
+      const filtrados = inv.itens
+        .filter(r => !busca || Fala.norm([r.item, r.local, r.tipo, r.categoria, r.resp].join(' ')).includes(busca))
+        .slice().reverse(); // mais recentes primeiro
+
+      const u = totalUnidades(inv.itens);
+      document.getElementById('inv-total').textContent = inv.itens.length
+        ? `${inv.itens.length} ${inv.itens.length === 1 ? 'registro' : 'registros'}, ${u} ${u === 1 ? 'unidade' : 'unidades'}` +
+          (busca ? ` · ${filtrados.length} na busca` : '')
+        : 'Nenhum item ainda';
+      document.getElementById('inv-xls').disabled = !inv.itens.length;
+
+      if (!filtrados.length) {
+        lista.innerHTML = inv.itens.length ? '<p class="py-6 text-center text-xs text-slate-400">Nada encontrado nesta busca.</p>' : '';
+        return;
+      }
+      lista.innerHTML = filtrados.slice(0, LIMITE_LISTA).map(r => `
+        <div class="py-3 flex items-start gap-3">
+          <span class="shrink-0 min-w-[2.75rem] text-center text-sm font-bold text-slate-900 bg-slate-100 rounded-lg px-2 py-1">${esc(r.qtd)}</span>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold text-slate-900 break-words">${esc(r.item)}</p>
+            <p class="text-xs text-slate-500">${esc([r.local || '(sem local)', r.tipo, r.categoria].filter(Boolean).join(' · '))}</p>
+            <p class="text-[10px] text-slate-400 truncate">${esc([r.resp, dataHoraInventario(r.criadoEm)].filter(Boolean).join(' · '))}</p>
+          </div>
+          <div class="shrink-0 flex">
+            <button onclick="editarItemInventario('${esc(r.id)}')" class="botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100" aria-label="Editar ${esc(r.item)}">${icone('editar', 'w-4 h-4')}</button>
+            <button onclick="excluirItemInventario('${esc(r.id)}')" class="botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Remover ${esc(r.item)}">${icone('excluir', 'w-4 h-4')}</button>
+          </div>
+        </div>`).join('') +
+        (filtrados.length > LIMITE_LISTA
+          ? `<p class="py-4 text-center text-xs text-slate-400">Mostrando os ${LIMITE_LISTA} mais recentes de ${filtrados.length}. Use a busca para achar os outros. A planilha sai com todos.</p>`
+          : '');
+    }
+
+    function dataHoraInventario(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    /* ---------------- TEXTO FALADO ----------------
+       Só a quantidade é tirada da fala: "dez cadeiras azuis" → 10 e "Cadeiras azuis";
+       "vinte e cinco" → 25. O resto da descrição fica como foi dito. */
+
+    const Fala = (() => {
+      const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      const N = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9,
+        dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19,
+        vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100,
+        duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quatrocentas: 400, quinhentos: 500, quinhentas: 500,
+        seiscentos: 600, seiscentas: 600, setecentos: 700, setecentas: 700, oitocentos: 800, oitocentas: 800, novecentos: 900, novecentas: 900, mil: 1000 };
+      const has = k => Object.prototype.hasOwnProperty.call(N, k);
+      const mag = v => v >= 100 ? 3 : v >= 20 ? 2 : 1;
+      const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+      const limpa = s => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.;:]+|[\s,.;:]+$/g, '').trim();
+
+      // Número no começo da frase, em algarismos ("10") ou por extenso ("vinte e cinco").
+      // Devolve { qtd, resto }; qtd = null se a frase não começa com número.
+      function quantidadeInicial(texto) {
+        const w = limpa(texto).split(' ');
+        let qtd = null, usadas = 0;
+        const primeira = norm(w[0] || '').replace(/[.,]/g, '');
+        if (/^\d{1,6}$/.test(primeira)) {
+          qtd = +primeira; usadas = 1;
+        } else if (has(primeira)) {
+          let v = N[primeira], ultimo = v, j = 1;
+          while (j + 1 < w.length && norm(w[j]) === 'e' && has(norm(w[j + 1]))) {
+            const n = N[norm(w[j + 1])];
+            if (ultimo < 20 || mag(n) >= mag(ultimo)) break;
+            v += n; ultimo = n; j += 2;
+          }
+          qtd = v; usadas = j;
+        }
+        if (!qtd || usadas >= w.length) return { qtd: null, resto: limpa(texto) };
+        // "10 unidades de cadeira" → "cadeira"
+        let resto = w.slice(usadas).join(' ').replace(/^(unidades?|pecas?|peças?|itens?)\s+(de\s+)?/i, '');
+        return { qtd, resto: limpa(resto) };
+      }
+
+      return { norm, cap, limpa, quantidadeInicial };
+    })();
+
+    /* ---------------- MICROFONE ----------------
+       Reconhecimento de voz do navegador (Chrome/Edge/Safari). Uma descrição por vez:
+       grava até a pessoa fazer uma pausa e coloca o texto no campo, para conferir.
+       Só funciona com a página aberta por um link https (GitHub Pages), fora de iframe. */
+
+    const ReconhecerVoz = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const mic = { ligado: false, sr: null, permitido: false };
+
+    function pararMicrofone() {
+      if (!mic.ligado) return;
+      mic.ligado = false;
+      try { mic.sr?.stop(); } catch (e) { /* já parado */ }
+      atualizarBotoesInventario();
+    }
+
+    function motivoMicBloqueado() {
+      if (window.self !== window.top) return 'A página está aberta dentro de outra página, que não repassa o microfone. Abra o link direto no navegador.';
+      if (location.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return 'O microfone só funciona com a página aberta por um link https (GitHub Pages).';
+      return 'O navegador recusou o microfone. Libere o microfone para este site (cadeado ao lado do endereço) e, no Android, também para o Chrome nas configurações do aparelho.';
+    }
+
+    const ERROS_VOZ = {
+      'audio-capture': 'Nenhum microfone encontrado.',
+      'network': 'Sem conexão com o serviço de voz. Verifique a internet.',
+      'language-not-supported': 'Português não disponível neste navegador. Use o Chrome.'
+    };
+
+    async function falarDescricao() {
+      if (mic.ligado) { pararMicrofone(); return; }
+      const campo = document.getElementById('inv-descricao');
+      if (!ReconhecerVoz) {
+        campo.focus();
+        return msgInventario('Este navegador não reconhece voz. Digite a descrição, ou abra no Chrome.', true);
+      }
+      // Pede a permissão uma vez e solta o microfone; quem escuta é o reconhecimento de voz
+      if (!mic.permitido && navigator.mediaDevices?.getUserMedia) {
+        msgInventario('Toque em Permitir no aviso do navegador.');
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach(t => t.stop());
+          mic.permitido = true;
+        } catch (e) {
+          if (e.name === 'NotFoundError') return msgInventario(ERROS_VOZ['audio-capture'], true);
+          if (e.name === 'NotReadableError') return msgInventario('O microfone está em uso por outro aplicativo. Feche-o e tente de novo.', true);
+          if (e.name === 'NotAllowedError' || e.name === 'SecurityError') return msgInventario(motivoMicBloqueado() + ' Enquanto isso, digite a descrição.', true);
+        }
+      }
+
+      const anterior = campo.value; // volta se nada for entendido
+      let final = '', parcial = '';
+      const sr = mic.sr = new ReconhecerVoz();
+      sr.lang = 'pt-BR'; sr.continuous = false; sr.interimResults = true; sr.maxAlternatives = 1;
+      sr.onresult = (e) => {
+        final = ''; parcial = '';
+        for (const r of e.results) { if (r.isFinal) final += r[0].transcript; else parcial += r[0].transcript; }
+        campo.value = final || parcial;
+      };
+      sr.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') msgInventario(motivoMicBloqueado() + ' Enquanto isso, digite a descrição.', true);
+        else if (ERROS_VOZ[e.error]) msgInventario(ERROS_VOZ[e.error], true);
+      };
+      sr.onend = () => {
+        const erroNaTela = document.getElementById('inv-msg').classList.contains('text-rose-600');
+        mic.ligado = false;
+        const texto = Fala.limpa(final || parcial);
+        if (texto) aplicarTranscricao(texto);
+        else {
+          campo.value = anterior;
+          atualizarBotoesInventario();
+          if (!erroNaTela) msgInventario('Não entendi. Toque em Falar e fale perto do microfone.', true);
+        }
+      };
+      mic.ligado = true;
+      campo.value = '';
+      atualizarBotoesInventario();
+      msgInventario('Ouvindo... descreva o item e faça uma pausa.');
+      try { sr.start(); }
+      catch (e) { mic.ligado = false; campo.value = anterior; atualizarBotoesInventario(); msgInventario('Não consegui abrir o microfone. Tente de novo.', true); }
+    }
+
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pararMicrofone(); });
+
+    /* ---------------- PLANILHA (.xlsx gerado na página, sem biblioteca) ---------------- */
+
+    const TABELA_CRC = [...Array(256)].map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+    const crc32 = (bytes) => { let c = ~0; for (const x of bytes) c = TABELA_CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+    // ZIP sem compressão (formato "stored"), suficiente para o Excel
+    function zipar(arquivos, tipo) {
+      const enc = new TextEncoder(), partes = [], diretorio = [];
+      let deslocamento = 0, tamDiretorio = 0;
+      const bloco = (tam, f) => { const v = new DataView(new ArrayBuffer(tam)); f(v); return new Uint8Array(v.buffer); };
+      for (const [nome, texto] of arquivos) {
+        const n = enc.encode(nome), d = enc.encode(texto), c = crc32(d);
+        const comum = (v, o) => {
+          v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 8, 33, true);
+          v.setUint32(o + 10, c, true); v.setUint32(o + 14, d.length, true); v.setUint32(o + 18, d.length, true); v.setUint16(o + 22, n.length, true);
+        };
+        partes.push(bloco(30, v => { v.setUint32(0, 0x04034b50, true); comum(v, 4); }), n, d);
+        const o = deslocamento;
+        diretorio.push(bloco(46, v => { v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); comum(v, 6); v.setUint32(42, o, true); }), n);
+        deslocamento += 30 + n.length + d.length;
+        tamDiretorio += 46 + n.length;
+      }
+      const fim = bloco(22, v => {
+        v.setUint32(0, 0x06054b50, true); v.setUint16(8, arquivos.length, true); v.setUint16(10, arquivos.length, true);
+        v.setUint32(12, tamDiretorio, true); v.setUint32(16, deslocamento, true);
+      });
+      return new Blob([...partes, ...diretorio, fim], { type: tipo });
+    }
+
+    // abas: [{ nome, larguras: [..], linhas: [[cabeçalho...], [valores...], ...] }]
+    function gerarXlsx(abas) {
+      const xmlEsc = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+      const M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+      const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const P = 'http://schemas.openxmlformats.org/package/2006/';
+      const coluna = i => String.fromCharCode(65 + i);
+      const celula = (v, c, l, negrito) => {
+        const ref = coluna(c) + l;
+        return typeof v === 'number'
+          ? `<c r="${ref}"${negrito ? ' s="1"' : ''}><v>${v}</v></c>`
+          : `<c r="${ref}" t="inlineStr"${negrito ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      };
+      const planilha = (aba) => {
+        const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}">${l.map((v, c) => celula(v, c, i + 1, i === 0 || aba.negrito?.(l))).join('')}</row>`).join('');
+        const cols = aba.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+        const filtro = `<autoFilter ref="A1:${coluna(aba.larguras.length - 1)}${aba.linhas.length}"/>`;
+        return `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${linhas}</sheetData>${aba.filtro === false ? '' : filtro}</worksheet>`;
+      };
+      const arquivos = [
+        ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+        ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+        ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+        ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${abas.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+        ['xl/styles.xml', `${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`],
+        ...abas.map((a, i) => [`xl/worksheets/sheet${i + 1}.xml`, planilha(a)])
+      ];
+      return zipar(arquivos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
+    function planilhaInventario(itens) {
+      const texto = (v) => String(v || '');
+      const ordem = (a, b) => texto(a.local).localeCompare(texto(b.local), 'pt-BR')
+        || texto(a.tipo).localeCompare(texto(b.tipo), 'pt-BR')
+        || texto(a.criadoEm).localeCompare(texto(b.criadoEm));
+      const ordenados = itens.slice().sort(ordem);
+
+      // Aba 1: um registro por linha
+      const registros = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade', 'Responsável', 'Data e hora', 'Fala original'],
+        ...ordenados.map(r => [r.local || '(sem local)', r.tipo, r.categoria, r.item, Number(r.qtd) || 0, r.resp || r.por, dataHoraInventario(r.criadoEm), r.fala])];
+
+      // Aba 2: total de cada item em cada sala (junta "Cadeiras" e "cadeiras")
+      const grupos = new Map();
+      for (const r of ordenados) {
+        const local = r.local || '(sem local)';
+        const chave = [local, r.tipo, r.categoria, r.item].map(Fala.norm).join('|');
+        const g = grupos.get(chave) || { local, tipo: r.tipo || '', categoria: r.categoria || '', item: r.item, qtd: 0, registros: 0 };
+        g.qtd += Number(r.qtd) || 0;
+        g.registros++;
+        grupos.set(chave, g);
+      }
+      const resumo = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade total', 'Registros'],
+        ...[...grupos.values()]
+          .sort((a, b) => a.local.localeCompare(b.local, 'pt-BR') || a.tipo.localeCompare(b.tipo, 'pt-BR') || a.item.localeCompare(b.item, 'pt-BR'))
+          .map(g => [g.local, g.tipo, g.categoria, g.item, g.qtd, g.registros])];
+
+      return gerarXlsx([
+        { nome: 'Inventário', larguras: [24, 22, 22, 40, 12, 22, 18, 44], linhas: registros },
+        { nome: 'Resumo por sala', larguras: [24, 22, 22, 40, 16, 12], linhas: resumo }
+      ]);
+    }
+
+    async function baixarPlanilhaInventario() {
+      const botao = document.getElementById('inv-xls');
+      botao.disabled = true;
+      try {
+        // busca de novo para sair com o que todos os aparelhos lançaram até agora
+        try { await carregarInventario(); desenharInventario(); }
+        catch (e) { msgInventario('Sem conexão para atualizar; a planilha sai com o que está na tela.', true); }
+        if (!inv.itens.length) return msgInventario('Não há itens para baixar.');
+        const url = URL.createObjectURL(planilhaInventario(inv.itens));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `inventario_${hojeLocalISO()}.xlsx`;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } finally {
+        botao.disabled = !inv.itens.length;
+      }
     }
   </script>
 </body>

@@ -12,8 +12,10 @@ O sistema é um único arquivo, `index.html`. Ele guarda os dados de um destes d
 ## Conectar ao Supabase
 
 1. **Crie o projeto** em <https://supabase.com> (New project).
-2. **Crie as tabelas:** no projeto, abra **SQL Editor → New query**, cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
-   O script pode ser rodado de novo sem perder dados.
+2. **Crie o banco e as contas:** todo o SQL está num arquivo só, [`supabase/schema.sql`](supabase/schema.sql).
+   No bloco **CONTAS**, no fim do arquivo, troque as senhas `TROQUE-...`. Depois, no projeto, abra **SQL Editor → New query**, cole o arquivo inteiro e clique em **Run**.
+   O script pode ser rodado de novo sem perder dados e sem trocar a senha de quem já existe. Uma conta nova com a senha ainda em `TROQUE-...` não é criada: aparece um aviso.
+   **Não faça commit do arquivo com as senhas reais**, porque o repositório é público.
 3. **Pegue as credenciais** em **Project Settings → API**:
    - *Project URL*
    - chave **anon** / **publishable** (nunca a `service_role`)
@@ -55,8 +57,7 @@ Cadastrar, editar, remover e ver a **Produtividade** exige entrar como administr
 
 As senhas **não ficam no repositório**, que é público. Elas são definidas no Supabase.
 
-- **Modo Supabase:** rode [`supabase/usuarios_admin.sql`](supabase/usuarios_admin.sql) no SQL Editor, depois do `schema.sql`, para criar as duas contas.
-  Antes de rodar, troque `TROQUE-ESTA-SENHA` no script pela senha inicial, e não faça commit do arquivo com a senha real.
+- **Modo Supabase:** as contas são criadas pelo bloco **CONTAS** no fim do [`supabase/schema.sql`](supabase/schema.sql) (veja "Conectar ao Supabase").
   O banco só aceita gravação de contas com `app_metadata.role = 'admin'`, então a proteção vale mesmo para quem tentar gravar fora da tela.
   Troque a senha em **Authentication → Users**. Desative cadastros públicos em **Authentication → Sign In / Providers → Allow new users to sign up**.
 - **Modo navegador:** as contas estão em `ADMINS_LOCAIS` no `index.html`, com a senha guardada como hash SHA-256.
@@ -64,8 +65,41 @@ As senhas **não ficam no repositório**, que é público. Elas são definidas n
   A conferência é feita na própria página, então isso só separa as telas e **não protege os dados**. Para proteção de verdade, use o Supabase.
 - A leitura dos dados continua pública, então a Produtividade fica escondida na tela, mas os números que ela usa podem ser lidos pela API por quem tiver o link.
 
+## Inventário
+
+A aba **Inventário** (menu lateral) aparece para qualquer conta logada: as administradoras e a conta temporária do inventário.
+
+Como registrar um item:
+
+1. Toque em **Falar** e descreva o item, por exemplo "dez cadeiras azuis de plástico". O texto transcrito aparece no campo **Descrição**.
+2. Confira o texto. Para corrigir, toque nele e digite, ou use **Editar / Falar de novo**. Um número no começo da fala vira a quantidade: "dez cadeiras azuis" fica com quantidade 10 e descrição "Cadeiras azuis".
+3. Ajuste a **Quantidade** com os botões **−** e **+**.
+4. Escolha a **Sala/Local**, o **Tipo** (*Equipamento/Ferramenta* ou *Consumo*) e, se quiser, a **Categoria**. Salas e categorias são cadastradas e removidas na própria tela, nos botões **+ Sala** e **+ Categoria**, e valem para todos os aparelhos. Cada tipo tem as suas categorias.
+5. Toque em **Salvar**. Sala, tipo, categoria e o seu nome continuam escolhidos para o próximo item.
+
+Mais detalhes:
+
+- **Seu nome:** várias pessoas usam a mesma conta ao mesmo tempo. O campo **Seu nome** fica guardado em cada aparelho e vai para a coluna *Responsável* da planilha.
+- Na lista, cada item tem os botões **editar**, que carrega o item no formulário, e **remover**. O que outros aparelhos salvam aparece sozinho na lista.
+- **Baixar planilha** gera um `.xlsx` com todos os itens de todos os aparelhos, em duas abas:
+  - *Inventário*: um registro por linha, com sala, tipo, categoria, descrição, quantidade, responsável, data e a fala original.
+  - *Resumo por sala*: o total de cada item em cada sala.
+- A voz usa o reconhecimento do navegador (Chrome no Android e no computador). Ela só funciona com a página aberta por um link **https**, como o GitHub Pages, e fora de iframe. Sem voz, dá para digitar a descrição.
+
+### Conta temporária
+
+A conta `inventario@example.com` tem acesso total ao inventário e, na Escala, só consulta, como quem não está logado.
+Ela tem prazo, definido no bloco **CONTAS** do `schema.sql` (padrão: 31/01/2027). Depois do último dia, o login é recusado e o banco para de aceitar leitura e gravação do inventário por ela. Os itens lançados continuam salvos.
+Para encerrar antes do prazo, use o trecho *ENCERRAR* no fim do `schema.sql`, ou apague a conta em **Authentication → Users**.
+
+Os dados do inventário **não** são públicos: quem abre o link sem entrar não consegue ler a tabela nem pela API.
+No modo navegador (sem Supabase), o inventário fica só no `localStorage`, e a conta temporária está em `ADMINS_LOCAIS` com o prazo em `expiraEm`.
+
 ## Tabelas
 
 - **professores**: nome, disciplina, tipo (`Efetivo`, `Substituto`, `Horista`), carga (`25` ou `40`; ignorada para Horista)
 - **turmas**: nome, turno (`Manhã`, `Tarde`, `Noite`), sala, professor (fica nulo se o professor for excluído), dias da semana (`0` = domingo … `6` = sábado), data de início e de fim
 - **ausencias**: professor (apagada junto se o professor for excluído), período, turno (`Manhã`, `Tarde`, `Noite`, `Dia todo`), tipo, substituto (fica nulo se o substituto for excluído)
+- **inventario**: sala/local, descrição, quantidade, tipo, categoria, responsável (nome digitado no aparelho), frase original, conta que lançou (preenchida pelo banco) e data
+- **inventario_salas**: nomes de salas/locais (sem repetir, sem diferenciar maiúsculas)
+- **inventario_categorias**: nome e tipo (`Equipamento/Ferramenta` ou `Consumo`)
