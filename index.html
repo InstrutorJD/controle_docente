@@ -195,23 +195,47 @@
         <button id="inv-cancelar-edicao" onclick="limparFormInventario()" class="hidden text-xs font-medium text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-100">Cancelar edição</button>
       </div>
 
+      <!-- CONTEXTO: sala e nome mudam pouco entre um item e outro; depois de preenchidos viram um resumo -->
+      <div id="inv-contexto-resumo" class="hidden flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2.5">
+        <p class="min-w-0 text-xs text-slate-600 leading-relaxed">
+          <span class="text-slate-400">Local:</span> <b id="inv-resumo-sala" class="font-semibold text-slate-900"></b><br class="sm:hidden"><span class="hidden sm:inline"> · </span><span class="text-slate-400">Por:</span> <b id="inv-resumo-nome" class="font-semibold text-slate-900"></b>
+        </p>
+        <button type="button" onclick="mostrarContextoInventario(true)" class="shrink-0 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">Trocar</button>
+      </div>
+
+      <div id="inv-contexto-campos" class="space-y-4">
+        <div>
+          <label for="inv-sala" class="text-[11px] text-slate-500 font-medium block mb-1">Sala/Local</label>
+          <div class="flex gap-2">
+            <select id="inv-sala" onchange="guardarPreferenciasInventario()" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+            <button type="button" onclick="abrirCadastroInventario('sala')" class="shrink-0 flex items-center gap-1 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 rounded-lg" aria-label="Cadastrar ou remover salas">
+              <span data-icone="mais" data-classe="w-4 h-4"></span> Sala
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="inv-responsavel" class="text-[11px] text-slate-500 font-medium block mb-1">Seu nome <span class="font-normal text-slate-400">(fica salvo neste aparelho e vai para a planilha)</span></label>
+          <input id="inv-responsavel" onchange="guardarPreferenciasInventario()" autocomplete="name" placeholder="Quem está registrando" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+
+        <button type="button" id="inv-contexto-ok" onclick="mostrarContextoInventario(false)" class="hidden w-full border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold py-2.5 rounded-lg">Pronto</button>
+      </div>
+
+      <div class="border-t border-slate-100"></div>
+
       <div>
         <label for="inv-descricao" class="text-[11px] text-slate-500 font-medium block mb-1">Descrição do item</label>
-        <textarea id="inv-descricao" rows="3" oninput="atualizarBotoesInventario()" placeholder="Toque em Falar e descreva o item. Ex.: dez cadeiras azuis de plástico" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-base outline-none focus:ring-2 focus:ring-slate-900 resize-y"></textarea>
-        <p id="inv-msg" role="status" aria-live="polite" class="min-h-[1.25rem] mt-1 text-xs text-slate-500"></p>
+        <textarea id="inv-descricao" rows="2" oninput="atualizarBotoesInventario(); ocultarDesfazerInventario()" onkeydown="teclaDescricaoInventario(event)" placeholder="Toque em Falar e descreva o item. Ex.: dez cadeiras azuis de plástico" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-base outline-none focus:ring-2 focus:ring-slate-900 resize-y"></textarea>
+        <div class="flex items-start gap-2 mt-1">
+          <p id="inv-msg" role="status" aria-live="polite" class="flex-1 min-h-[1.25rem] text-xs text-slate-500"></p>
+          <button type="button" id="inv-desfazer" onclick="desfazerUltimoInventario()" class="hidden shrink-0 text-xs font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Desfazer</button>
+        </div>
       </div>
 
       <button id="inv-falar" onclick="falarDescricao()" class="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition">
         <span data-icone="microfone" data-classe="w-5 h-5"></span> <span id="inv-falar-texto">Falar</span>
       </button>
-      <div id="inv-acoes" class="hidden grid grid-cols-2 gap-2">
-        <button onclick="falarDescricao()" class="flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-100 text-slate-800 text-sm font-semibold py-3.5 rounded-xl transition">
-          <span data-icone="microfone" data-classe="w-4 h-4"></span> Editar / Falar de novo
-        </button>
-        <button id="inv-salvar" onclick="salvarItemInventario()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-50">
-          <span data-icone="salvar" data-classe="w-4 h-4"></span> Salvar
-        </button>
-      </div>
 
       <div>
         <span id="inv-qtd-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Quantidade</span>
@@ -219,16 +243,6 @@
           <button type="button" onclick="mudarQtdInventario(-1)" class="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-2xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Diminuir quantidade">−</button>
           <input id="inv-qtd" type="number" inputmode="numeric" min="1" value="1" aria-label="Quantidade" class="w-24 h-12 text-center text-xl font-bold bg-slate-50 border-0 rounded-xl outline-none focus:ring-2 focus:ring-slate-900">
           <button type="button" onclick="mudarQtdInventario(1)" class="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-2xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Aumentar quantidade">+</button>
-        </div>
-      </div>
-
-      <div>
-        <label for="inv-sala" class="text-[11px] text-slate-500 font-medium block mb-1">Sala/Local</label>
-        <div class="flex gap-2">
-          <select id="inv-sala" onchange="guardarPreferenciasInventario()" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
-          <button type="button" onclick="abrirCadastroInventario('sala')" class="shrink-0 flex items-center gap-1 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 rounded-lg" aria-label="Cadastrar ou remover salas">
-            <span data-icone="mais" data-classe="w-4 h-4"></span> Sala
-          </button>
         </div>
       </div>
 
@@ -250,17 +264,32 @@
         </div>
       </div>
 
-      <div>
-        <label for="inv-responsavel" class="text-[11px] text-slate-500 font-medium block mb-1">Seu nome <span class="font-normal text-slate-400">(fica salvo neste aparelho e vai para a planilha)</span></label>
-        <input id="inv-responsavel" onchange="guardarPreferenciasInventario()" autocomplete="name" placeholder="Quem está registrando" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+      <!-- Salvar fica por último: a pessoa passa por todos os campos antes de chegar nele -->
+      <div id="inv-acoes" class="hidden grid grid-cols-[auto_1fr] gap-2 pt-1">
+        <button onclick="falarDescricao()" class="flex items-center justify-center gap-2 border border-slate-200 hover:bg-slate-100 text-slate-800 text-sm font-semibold px-4 py-3.5 rounded-xl transition" aria-label="Falar de novo">
+          <span data-icone="microfone" data-classe="w-4 h-4"></span> <span class="hidden sm:inline">Falar de novo</span>
+        </button>
+        <button id="inv-salvar" onclick="salvarItemInventario()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-50">
+          <span data-icone="salvar" data-classe="w-5 h-5"></span> <span id="inv-salvar-texto">Salvar</span>
+        </button>
       </div>
     </section>
 
     <!-- LISTA -->
     <section class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-2">
-      <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-        <span id="inv-total" class="flex-1 min-w-[10rem] text-xs text-slate-500"></span>
-        <input id="inv-busca" type="search" oninput="desenharInventario()" placeholder="Buscar item, sala, tipo ou nome" aria-label="Buscar no inventário" class="w-full sm:w-64 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+      <div class="space-y-2 border-b border-slate-100 pb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex p-0.5 bg-slate-100 rounded-lg" role="group" aria-label="Forma de ver o inventário">
+            <button type="button" data-visao="lista" onclick="mudarVisaoInventario(this.dataset.visao)" class="inv-visao text-xs font-semibold px-3 py-1.5 rounded-md">Lista</button>
+            <button type="button" data-visao="tabela" onclick="mudarVisaoInventario(this.dataset.visao)" class="inv-visao text-xs font-semibold px-3 py-1.5 rounded-md">Tabela</button>
+            <button type="button" data-visao="resumo" onclick="mudarVisaoInventario(this.dataset.visao)" class="inv-visao text-xs font-semibold px-3 py-1.5 rounded-md">Resumo por sala</button>
+          </div>
+          <span id="inv-total" class="text-xs text-slate-500"></span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select id="inv-filtro-sala" onchange="desenharInventario()" aria-label="Filtrar por sala" class="sm:w-56 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+          <input id="inv-busca" type="search" oninput="desenharInventario()" placeholder="Buscar item, sala, tipo ou nome" aria-label="Buscar no inventário" class="flex-1 min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
       </div>
       <div id="inv-lista" class="divide-y divide-slate-100"></div>
     </section>
@@ -2847,7 +2876,9 @@
       tipo: TIPOS_INVENTARIO[0],
       editandoId: null,   // item carregado no formulário para edição
       falaOriginal: '',   // o que o reconhecimento de voz entendeu, antes de qualquer correção
-      cadastro: null      // 'sala' | 'categoria', no modal de cadastro
+      cadastro: null,     // 'sala' | 'categoria', no modal de cadastro
+      antesDaEdicao: null, // { sala, tipo, categoria } de antes de abrir um item para edição, para voltar depois
+      ultimoSalvo: null   // último item novo gravado, para o "Desfazer"
     };
 
     // Sala, tipo, categoria e nome ficam lembrados em cada aparelho
@@ -2857,7 +2888,12 @@
     function msgInventario(texto, erro) {
       const el = document.getElementById('inv-msg');
       el.textContent = texto;
-      el.className = 'min-h-[1.25rem] mt-1 text-xs ' + (erro ? 'text-rose-600' : 'text-slate-500');
+      el.className = 'flex-1 min-h-[1.25rem] text-xs ' + (erro ? 'text-rose-600' : 'text-slate-500');
+      ocultarDesfazerInventario();
+    }
+
+    function ocultarDesfazerInventario() {
+      document.getElementById('inv-desfazer').classList.add('hidden');
     }
 
     const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -2901,6 +2937,7 @@
         preencherSelectCategorias();
       }
       atualizarBotoesInventario();
+      if (!inv.editandoId) mostrarContextoInventario(false);
       desenharInventario();
 
       // Supabase: o que os outros aparelhos lançam aparece sozinho
@@ -2920,14 +2957,42 @@
     }
 
     function guardarPreferenciasInventario() {
+      // editando um item antigo, a sala/tipo/categoria dele não viram as escolhas do aparelho
+      const atual = inv.antesDaEdicao || {
+        sala: document.getElementById('inv-sala').value,
+        tipo: inv.tipo,
+        categoria: document.getElementById('inv-categoria').value
+      };
       try {
         localStorage.setItem(CHAVE_PREF_INV, JSON.stringify({
-          sala: document.getElementById('inv-sala').value,
-          tipo: inv.tipo,
-          categoria: document.getElementById('inv-categoria').value,
+          ...atual,
           responsavel: document.getElementById('inv-responsavel').value.trim()
         }));
       } catch (e) { /* sem armazenamento */ }
+      atualizarResumoContextoInventario();
+    }
+
+    /* ---------------- CONTEXTO (sala e nome) ----------------
+       Com os dois preenchidos, o formulário mostra só um resumo ("Local · Por")
+       e a pessoa vai direto para Falar. "Trocar" abre os campos de novo. */
+
+    function contextoInventarioCompleto() {
+      return !!document.getElementById('inv-sala').value && !!document.getElementById('inv-responsavel').value.trim();
+    }
+
+    function atualizarResumoContextoInventario() {
+      document.getElementById('inv-resumo-sala').textContent = document.getElementById('inv-sala').value || '—';
+      document.getElementById('inv-resumo-nome').textContent = document.getElementById('inv-responsavel').value.trim() || '—';
+      document.getElementById('inv-contexto-ok').classList.toggle('hidden', !contextoInventarioCompleto());
+    }
+
+    // abrir = true mostra os campos; false recolhe para o resumo, se já estiverem preenchidos
+    function mostrarContextoInventario(abrir, focar = abrir) {
+      const recolher = !abrir && contextoInventarioCompleto();
+      atualizarResumoContextoInventario();
+      document.getElementById('inv-contexto-resumo').classList.toggle('hidden', !recolher);
+      document.getElementById('inv-contexto-campos').classList.toggle('hidden', recolher);
+      if (focar) document.getElementById('inv-sala').focus();
     }
 
     /* ---------------- FORMULÁRIO ---------------- */
@@ -2988,14 +3053,60 @@
     }
 
     function limparFormInventario() {
+      const estavaEditando = !!inv.editandoId;
       inv.editandoId = null;
       inv.falaOriginal = '';
+      // saindo da edição: volta para a sala/tipo/categoria em que a pessoa estava registrando
+      const antes = inv.antesDaEdicao;
+      inv.antesDaEdicao = null;
+      if (antes) {
+        preencherSelectSalas(antes.sala);
+        escolherTipoInventario(antes.tipo, antes.categoria);
+      }
       document.getElementById('inv-descricao').value = '';
       document.getElementById('inv-qtd').value = 1;
       document.getElementById('inv-form-titulo').textContent = 'Novo item';
+      document.getElementById('inv-salvar-texto').textContent = 'Salvar';
       document.getElementById('inv-cancelar-edicao').classList.add('hidden');
       document.getElementById('inv-form').classList.remove('ring-2', 'ring-amber-400');
+      if (estavaEditando) msgInventario('');
+      mostrarContextoInventario(false);
       atualizarBotoesInventario();
+    }
+
+    // Digitando: Enter salva (Shift+Enter quebra a linha)
+    function teclaDescricaoInventario(e) {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      if (document.getElementById('inv-descricao').value.trim()) salvarItemInventario();
+    }
+
+    // Volta para o formulário pronto para o próximo item: foco no Falar, ou no campo de texto para quem digita
+    function prepararProximoInventario(digitado) {
+      document.getElementById('inv-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById(digitado ? 'inv-descricao' : 'inv-falar').focus({ preventScroll: true });
+    }
+
+    // Apaga o último item novo e devolve a descrição e a quantidade ao formulário, para corrigir
+    async function desfazerUltimoInventario() {
+      const r = inv.ultimoSalvo;
+      ocultarDesfazerInventario();
+      if (!r) return;
+      try {
+        await Repo.excluirInventario(r.id);
+        inv.itens = inv.itens.filter(x => x.id !== r.id);
+        inv.ultimoSalvo = null;
+        limparFormInventario();
+        inv.falaOriginal = r.fala || '';
+        document.getElementById('inv-descricao').value = r.item;
+        document.getElementById('inv-qtd').value = r.qtd || 1;
+        atualizarBotoesInventario();
+        desenharInventario();
+        msgInventario('Desfeito. Corrija o que precisar e salve de novo.');
+        document.getElementById('inv-descricao').focus();
+      } catch (e) {
+        msgInventario('Não foi possível desfazer: ' + e.message, true);
+      }
     }
 
     // Texto transcrito: um número no começo vira a quantidade ("dez cadeiras azuis" → 10, "Cadeiras azuis")
@@ -3005,22 +3116,29 @@
       document.getElementById('inv-descricao').value = Fala.cap(resto || texto);
       if (qtd) document.getElementById('inv-qtd').value = qtd;
       atualizarBotoesInventario();
-      msgInventario('Confira o texto (dá para tocar nele e corrigir), ajuste a quantidade e toque em Salvar.');
+      msgInventario('Confira o texto (dá para tocar nele e corrigir), a quantidade, o tipo e a categoria, e toque em Salvar.');
     }
 
     async function salvarItemInventario() {
-      const descricao = Fala.limpa(document.getElementById('inv-descricao').value);
+      let descricao = Fala.limpa(document.getElementById('inv-descricao').value);
+      const digitado = !inv.falaOriginal;
       const local = document.getElementById('inv-sala').value;
       const categoria = document.getElementById('inv-categoria').value;
       const responsavel = document.getElementById('inv-responsavel').value.trim();
       if (!descricao) return msgInventario('Fale ou digite a descrição do item.', true);
       if (!local) {
-        document.getElementById('inv-sala').focus();
-        return msgInventario(inv.salas.length ? 'Escolha a sala/local.' : 'Cadastre a sala/local no botão “+ Sala”.', true);
+        mostrarContextoInventario(true);
+        return msgInventario(inv.salas.length ? 'Escolha a sala/local lá em cima.' : 'Cadastre a sala/local no botão “+ Sala”, lá em cima.', true);
       }
       if (!responsavel) {
+        mostrarContextoInventario(true);
         document.getElementById('inv-responsavel').focus();
-        return msgInventario('Preencha o seu nome (fica salvo neste aparelho).', true);
+        return msgInventario('Preencha o seu nome lá em cima (fica salvo neste aparelho).', true);
+      }
+      // Digitado em vez de falado: "10 cadeiras" também vira quantidade 10, se a quantidade não foi mexida
+      if (!inv.editandoId && digitado && lerQtdInventario() === 1) {
+        const { qtd, resto } = Fala.quantidadeInicial(descricao);
+        if (qtd) { document.getElementById('inv-qtd').value = qtd; descricao = resto; }
       }
       guardarPreferenciasInventario();
 
@@ -3028,19 +3146,22 @@
       const botao = document.getElementById('inv-salvar');
       botao.disabled = true;
       try {
+        let mensagem, gravado = null;
         if (inv.editandoId) {
           await Repo.atualizarInventario(inv.editandoId, dados);
           Object.assign(inv.itens.find(x => x.id === inv.editandoId) || {}, dados);
-          msgInventario('Alterado: ' + dados.qtd + ' × ' + dados.item + ' (' + local + ')');
+          mensagem = 'Alterado: ' + dados.qtd + ' × ' + dados.item + ' (' + local + ').';
         } else {
-          const [gravado] = await Repo.inserirInventario([{ ...dados, fala: inv.falaOriginal, por: usuariaAtual?.email || '' }]);
+          [gravado] = await Repo.inserirInventario([{ ...dados, fala: inv.falaOriginal, por: usuariaAtual?.email || '' }]);
           inv.itens.push(gravado);
-          msgInventario('Salvo: ' + dados.qtd + ' × ' + dados.item + ' (' + local + '). Pode falar o próximo.');
+          mensagem = 'Salvo: ' + dados.qtd + ' × ' + dados.item + ' (' + local + '). Pode falar o próximo.';
         }
-        const mensagem = document.getElementById('inv-msg').textContent;
         limparFormInventario();
         msgInventario(mensagem);
+        inv.ultimoSalvo = gravado;
+        if (gravado) document.getElementById('inv-desfazer').classList.remove('hidden');
         desenharInventario();
+        prepararProximoInventario(digitado);
       } catch (e) {
         msgInventario('Não foi possível salvar: ' + e.message, true);
       } finally {
@@ -3052,6 +3173,12 @@
       const r = inv.itens.find(x => x.id === id);
       if (!r) return;
       pararMicrofone();
+      // guarda onde a pessoa estava registrando (só na primeira edição, se trocar de item no meio)
+      if (!inv.antesDaEdicao) inv.antesDaEdicao = {
+        sala: document.getElementById('inv-sala').value,
+        tipo: inv.tipo,
+        categoria: document.getElementById('inv-categoria').value
+      };
       inv.editandoId = id;
       inv.falaOriginal = r.fala || '';
       document.getElementById('inv-descricao').value = r.item;
@@ -3060,6 +3187,8 @@
       if (TIPOS_INVENTARIO.includes(r.tipo)) escolherTipoInventario(r.tipo, r.categoria);
       else preencherSelectCategorias(r.categoria);
       document.getElementById('inv-form-titulo').textContent = 'Editando item';
+      document.getElementById('inv-salvar-texto').textContent = 'Salvar alteração';
+      mostrarContextoInventario(true, false); // a sala do item pode ser outra: deixa à vista
       document.getElementById('inv-cancelar-edicao').classList.remove('hidden');
       document.getElementById('inv-form').classList.add('ring-2', 'ring-amber-400');
       atualizarBotoesInventario();
@@ -3073,6 +3202,7 @@
       try {
         await Repo.excluirInventario(id);
         inv.itens = inv.itens.filter(x => x.id !== id);
+        if (inv.ultimoSalvo?.id === id) { inv.ultimoSalvo = null; ocultarDesfazerInventario(); }
         if (inv.editandoId === id) limparFormInventario();
         desenharInventario();
       } catch (e) {
@@ -3161,30 +3291,182 @@
 
     /* ---------------- LISTA ---------------- */
 
-    const LIMITE_LISTA = 300; // acima disso a lista pede uma busca; a planilha sai completa
+    const LIMITE_LISTA = 300;   // acima disso a lista pede uma busca; a planilha sai completa
+    const LIMITE_TABELA = 2000; // a tabela aguenta mais linhas que os cartões
 
     function totalUnidades(itens) {
       return itens.reduce((soma, r) => soma + (Number(r.qtd) || 0), 0);
     }
 
+    /* Três formas de ver: 'lista' (cartões, bom no celular), 'tabela' (um registro por linha,
+       colunas ordenáveis) e 'resumo' (total de cada item em cada sala, como a 2ª aba da planilha).
+       A escolha fica lembrada no aparelho. */
+    const CHAVE_VISAO_INV = 'escala-docente:inventario-visao';
+    const VISOES_INV = ['lista', 'tabela', 'resumo'];
+    inv.visao = (() => { try { const v = localStorage.getItem(CHAVE_VISAO_INV); return VISOES_INV.includes(v) ? v : 'lista'; } catch (e) { return 'lista'; } })();
+    inv.ordem = { coluna: 'criadoEm', asc: false }; // ordenação da tabela
+
+    function mudarVisaoInventario(visao) {
+      if (!VISOES_INV.includes(visao)) return;
+      inv.visao = visao;
+      try { localStorage.setItem(CHAVE_VISAO_INV, visao); } catch (e) { /* sem armazenamento */ }
+      desenharInventario();
+    }
+
+    function ordenarTabelaInventario(coluna) {
+      inv.ordem = inv.ordem.coluna === coluna
+        ? { coluna, asc: !inv.ordem.asc }
+        : { coluna, asc: coluna !== 'criadoEm' && coluna !== 'qtd' }; // data e quantidade começam do maior
+      desenharInventario();
+    }
+
+    // Filtro de sala: salas cadastradas + qualquer local que já apareça nos itens
+    function preencherFiltroSalaInventario() {
+      const select = document.getElementById('inv-filtro-sala');
+      const atual = select.value;
+      const nomes = [...new Set([...inv.salas.map(s => s.nome), ...inv.itens.map(r => r.local || '(sem local)')])]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      select.innerHTML = '<option value="">Todas as salas</option>' +
+        nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      select.value = nomes.includes(atual) ? atual : '';
+    }
+
+    // Total de cada item em cada sala (junta "Cadeiras" e "cadeiras"); usado na tela e na planilha
+    function resumoInventario(itens) {
+      const grupos = new Map();
+      for (const r of itens) {
+        const local = r.local || '(sem local)';
+        const chave = [local, r.tipo, r.categoria, r.item].map(Fala.norm).join('|');
+        const g = grupos.get(chave) || { local, tipo: r.tipo || '', categoria: r.categoria || '', item: r.item, qtd: 0, registros: 0 };
+        g.qtd += Number(r.qtd) || 0;
+        g.registros++;
+        grupos.set(chave, g);
+      }
+      return [...grupos.values()]
+        .sort((a, b) => a.local.localeCompare(b.local, 'pt-BR') || a.tipo.localeCompare(b.tipo, 'pt-BR') || a.item.localeCompare(b.item, 'pt-BR'));
+    }
+
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+    function botoesItemInventario(r) {
+      return `<button onclick="editarItemInventario('${esc(r.id)}')" class="botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100" aria-label="Editar ${esc(r.item)}">${icone('editar', 'w-4 h-4')}</button>` +
+        `<button onclick="excluirItemInventario('${esc(r.id)}')" class="botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Remover ${esc(r.item)}">${icone('excluir', 'w-4 h-4')}</button>`;
+    }
+
+    function tabelaRegistrosInventario(filtrados) {
+      const { coluna, asc } = inv.ordem;
+      const valor = (r) => coluna === 'qtd' ? (Number(r.qtd) || 0) : String((coluna === 'local' ? r.local || '(sem local)' : r[coluna]) || '');
+      const ordenados = filtrados.slice().sort((a, b) => {
+        const va = valor(a), vb = valor(b);
+        const c = typeof va === 'number' ? va - vb : va.localeCompare(vb, 'pt-BR');
+        return asc ? c : -c;
+      });
+      const colunas = [['criadoEm', 'Data'], ['local', 'Sala/Local'], ['tipo', 'Tipo'], ['categoria', 'Categoria'], ['item', 'Descrição'], ['qtd', 'Qtd'], ['resp', 'Responsável']];
+      const cab = colunas.map(([k, rotulo]) => {
+        const ativa = k === coluna;
+        return `<th scope="col" aria-sort="${ativa ? (asc ? 'ascending' : 'descending') : 'none'}" class="px-2 py-2 font-semibold ${k === 'qtd' ? 'text-right' : 'text-left'}">
+          <button onclick="ordenarTabelaInventario('${k}')" class="inline-flex items-center gap-1 hover:text-slate-900 ${ativa ? 'text-slate-900' : ''}">${rotulo}<span class="text-[10px] ${ativa ? '' : 'opacity-0'}">${ativa && asc ? '▲' : '▼'}</span></button></th>`;
+      }).join('');
+      const linhas = ordenados.slice(0, LIMITE_TABELA).map(r => `
+        <tr class="border-t border-slate-100 hover:bg-slate-50 align-top">
+          <td class="px-2 py-2 whitespace-nowrap text-slate-500">${esc(dataHoraInventario(r.criadoEm))}</td>
+          <td class="px-2 py-2 whitespace-nowrap">${esc(r.local || '(sem local)')}</td>
+          <td class="px-2 py-2 whitespace-nowrap">${esc(r.tipo || '')}</td>
+          <td class="px-2 py-2 whitespace-nowrap">${esc(r.categoria || '')}</td>
+          <td class="px-2 py-2 min-w-[12rem] font-medium text-slate-900">${esc(r.item)}</td>
+          <td class="px-2 py-2 text-right font-bold text-slate-900">${esc(r.qtd)}</td>
+          <td class="px-2 py-2 whitespace-nowrap">${esc(r.resp || r.por || '')}</td>
+          <td class="px-1 py-1"><div class="flex justify-end">${botoesItemInventario(r)}</div></td>
+        </tr>`).join('');
+      return `
+        <div class="overflow-auto max-h-[70vh] -mx-1">
+          <table class="w-full text-xs text-slate-700">
+            <thead class="sticky top-0 bg-white text-slate-500 shadow-[0_1px_0_#e2e8f0]"><tr>${cab}<th class="px-2 py-2"><span class="sr-only">Ações</span></th></tr></thead>
+            <tbody>${linhas}</tbody>
+            <tfoot class="sticky bottom-0 bg-slate-50 font-semibold text-slate-900"><tr class="border-t border-slate-200">
+              <td colspan="5" class="px-2 py-2">Total (${plural(filtrados.length, 'registro', 'registros')})</td>
+              <td class="px-2 py-2 text-right">${totalUnidades(filtrados)}</td><td colspan="2"></td>
+            </tr></tfoot>
+          </table>
+        </div>` +
+        (ordenados.length > LIMITE_TABELA
+          ? `<p class="py-3 text-center text-xs text-slate-400">Mostrando ${LIMITE_TABELA} de ${ordenados.length} linhas. Filtre por sala ou use a busca; a planilha sai com todas.</p>`
+          : '');
+    }
+
+    function tabelaResumoInventario(filtrados) {
+      const grupos = resumoInventario(filtrados);
+      const porSala = new Map();
+      for (const g of grupos) (porSala.get(g.local) || porSala.set(g.local, []).get(g.local)).push(g);
+      const corpo = [...porSala].map(([local, gs]) => {
+        const unidades = gs.reduce((s, g) => s + g.qtd, 0);
+        return `
+          <tbody>
+            <tr class="bg-slate-100/70"><th colspan="5" scope="rowgroup" class="px-2 py-2 text-left text-slate-900">
+              ${esc(local)} <span class="font-normal text-slate-500">· ${plural(gs.length, 'item', 'itens')}, ${plural(unidades, 'unidade', 'unidades')}</span></th></tr>
+            ${gs.map(g => `
+              <tr class="border-t border-slate-100 hover:bg-slate-50">
+                <td class="px-2 py-2 min-w-[12rem] font-medium text-slate-900">${esc(g.item)}</td>
+                <td class="px-2 py-2 whitespace-nowrap">${esc(g.tipo)}</td>
+                <td class="px-2 py-2 whitespace-nowrap">${esc(g.categoria)}</td>
+                <td class="px-2 py-2 text-right font-bold text-slate-900">${g.qtd}</td>
+                <td class="px-2 py-2 text-right text-slate-500">${g.registros}</td>
+              </tr>`).join('')}
+          </tbody>`;
+      }).join('');
+      return `
+        <div class="overflow-auto max-h-[70vh] -mx-1">
+          <table class="w-full text-xs text-slate-700">
+            <thead class="sticky top-0 z-10 bg-white text-slate-500 shadow-[0_1px_0_#e2e8f0]"><tr>
+              <th scope="col" class="px-2 py-2 text-left font-semibold">Descrição</th>
+              <th scope="col" class="px-2 py-2 text-left font-semibold">Tipo</th>
+              <th scope="col" class="px-2 py-2 text-left font-semibold">Categoria</th>
+              <th scope="col" class="px-2 py-2 text-right font-semibold">Qtd total</th>
+              <th scope="col" class="px-2 py-2 text-right font-semibold">Registros</th>
+            </tr></thead>
+            ${corpo}
+            <tfoot class="sticky bottom-0 bg-slate-50 font-semibold text-slate-900"><tr class="border-t border-slate-200">
+              <td colspan="3" class="px-2 py-2">Total (${plural(porSala.size, 'sala', 'salas')}, ${plural(grupos.length, 'item', 'itens')})</td>
+              <td class="px-2 py-2 text-right">${totalUnidades(filtrados)}</td>
+              <td class="px-2 py-2 text-right">${filtrados.length}</td>
+            </tr></tfoot>
+          </table>
+        </div>`;
+    }
+
     function desenharInventario() {
       const lista = document.getElementById('inv-lista');
       const busca = Fala.norm(document.getElementById('inv-busca').value.trim());
+      preencherFiltroSalaInventario();
+      const sala = document.getElementById('inv-filtro-sala').value;
       const filtrados = inv.itens
+        .filter(r => !sala || (r.local || '(sem local)') === sala)
         .filter(r => !busca || Fala.norm([r.item, r.local, r.tipo, r.categoria, r.resp].join(' ')).includes(busca))
         .slice().reverse(); // mais recentes primeiro
 
+      document.querySelectorAll('.inv-visao').forEach(b => {
+        const ativo = b.dataset.visao === inv.visao;
+        b.setAttribute('aria-pressed', ativo);
+        b.classList.toggle('bg-white', ativo);
+        b.classList.toggle('shadow-sm', ativo);
+        b.classList.toggle('text-slate-900', ativo);
+        b.classList.toggle('text-slate-500', !ativo);
+      });
+      lista.classList.toggle('divide-y', inv.visao === 'lista');
+
       const u = totalUnidades(inv.itens);
       document.getElementById('inv-total').textContent = inv.itens.length
-        ? `${inv.itens.length} ${inv.itens.length === 1 ? 'registro' : 'registros'}, ${u} ${u === 1 ? 'unidade' : 'unidades'}` +
-          (busca ? ` · ${filtrados.length} na busca` : '')
+        ? `${plural(inv.itens.length, 'registro', 'registros')}, ${plural(u, 'unidade', 'unidades')}` +
+          (busca || sala ? ` · ${filtrados.length} no filtro` : '')
         : 'Nenhum item ainda';
       document.getElementById('inv-xls').disabled = !inv.itens.length;
 
       if (!filtrados.length) {
-        lista.innerHTML = inv.itens.length ? '<p class="py-6 text-center text-xs text-slate-400">Nada encontrado nesta busca.</p>' : '';
+        lista.innerHTML = inv.itens.length ? '<p class="py-6 text-center text-xs text-slate-400">Nada encontrado neste filtro.</p>' : '';
         return;
       }
+      if (inv.visao === 'tabela') { lista.innerHTML = tabelaRegistrosInventario(filtrados); return; }
+      if (inv.visao === 'resumo') { lista.innerHTML = tabelaResumoInventario(filtrados); return; }
       lista.innerHTML = filtrados.slice(0, LIMITE_LISTA).map(r => `
         <div class="py-3 flex items-start gap-3">
           <span class="shrink-0 min-w-[2.75rem] text-center text-sm font-bold text-slate-900 bg-slate-100 rounded-lg px-2 py-1">${esc(r.qtd)}</span>
@@ -3404,20 +3686,9 @@
       const registros = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade', 'Responsável', 'Data e hora', 'Fala original'],
         ...ordenados.map(r => [r.local || '(sem local)', r.tipo, r.categoria, r.item, Number(r.qtd) || 0, r.resp || r.por, dataHoraInventario(r.criadoEm), r.fala])];
 
-      // Aba 2: total de cada item em cada sala (junta "Cadeiras" e "cadeiras")
-      const grupos = new Map();
-      for (const r of ordenados) {
-        const local = r.local || '(sem local)';
-        const chave = [local, r.tipo, r.categoria, r.item].map(Fala.norm).join('|');
-        const g = grupos.get(chave) || { local, tipo: r.tipo || '', categoria: r.categoria || '', item: r.item, qtd: 0, registros: 0 };
-        g.qtd += Number(r.qtd) || 0;
-        g.registros++;
-        grupos.set(chave, g);
-      }
+      // Aba 2: total de cada item em cada sala (o mesmo "Resumo por sala" da tela)
       const resumo = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade total', 'Registros'],
-        ...[...grupos.values()]
-          .sort((a, b) => a.local.localeCompare(b.local, 'pt-BR') || a.tipo.localeCompare(b.tipo, 'pt-BR') || a.item.localeCompare(b.item, 'pt-BR'))
-          .map(g => [g.local, g.tipo, g.categoria, g.item, g.qtd, g.registros])];
+        ...resumoInventario(ordenados).map(g => [g.local, g.tipo, g.categoria, g.item, g.qtd, g.registros])];
 
       return gerarXlsx([
         { nome: 'Inventário', larguras: [24, 22, 22, 40, 12, 22, 18, 44], linhas: registros },
