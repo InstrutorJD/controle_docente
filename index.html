@@ -2157,13 +2157,13 @@
             return `
               <div class="py-2.5 flex justify-between items-center">
                 <div>
-                  <p class="text-xs font-semibold text-slate-800">${prof ? prof.nome : 'Professor removido'}</p>
-                  <p class="text-[10px] text-slate-500">${a.tipo} • ${a.turno} • ${formatarPeriodo(a)}</p>
-                  <p class="text-[10px] text-slate-400">${sub ? 'Substituto: ' + sub.nome : 'Sem substituto'}</p>
+                  <p class="text-xs font-semibold text-slate-800">${prof ? esc(prof.nome) : 'Professor removido'}</p>
+                  <p class="text-[10px] text-slate-500">${esc(a.tipo)} • ${esc(a.turno)} • ${formatarPeriodo(a)}</p>
+                  <p class="text-[10px] text-slate-400">${sub ? 'Substituto: ' + esc(sub.nome) : 'Sem substituto'}</p>
                 </div>
                 <div class="flex gap-1">
-                  <button onclick="fecharModal('modal-lista-ausencias'); abrirModalEditarAusencia('${a.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
-                  <button onclick="excluirAusenciaDaLista('${a.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
+                  <button onclick="fecharModal('modal-lista-ausencias'); abrirModalEditarAusencia('${esc(a.id)}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+                  <button onclick="excluirAusenciaDaLista('${esc(a.id)}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
                 </div>
               </div>`;
           }).join('')
@@ -2194,19 +2194,19 @@
             if (!prof) return '';
             const opcoesProf = DB.listarProfessores()
               .filter(p => p.id !== prof.id)
-              .map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+              .map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
             return `
               <div class="py-2.5 space-y-1.5">
                 <div class="flex justify-between items-center">
-                  <p class="text-xs font-semibold text-slate-800">${prof.nome} <span class="text-slate-400 font-normal">• ${formatarPeriodo(a)} • ${a.turno}</span></p>
-                  <span class="text-[10px] font-medium text-rose-600">${a.tipo}</span>
+                  <p class="text-xs font-semibold text-slate-800">${esc(prof.nome)} <span class="text-slate-400 font-normal">• ${formatarPeriodo(a)} • ${esc(a.turno)}</span></p>
+                  <span class="text-[10px] font-medium text-rose-600">${esc(a.tipo)}</span>
                 </div>
                 <div class="so-admin flex gap-1.5">
-                  <select id="pend-sub-${a.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
+                  <select id="pend-sub-${esc(a.id)}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
                     <option value="">Escolher substituto...</option>
                     ${opcoesProf}
                   </select>
-                  <button onclick="atribuirSubstitutoPendencia('${a.id}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
+                  <button onclick="atribuirSubstitutoPendencia('${esc(a.id)}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
                 </div>
               </div>`;
           }).join('')
@@ -2257,16 +2257,16 @@
       container.innerHTML = orfas.length
         ? orfas.map(t => {
             const dias = t.dias.map(d => DIAS_SEMANA[d]).join(', ') || 'Sem dias definidos';
-            const opcoesProf = DB.listarProfessores().map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+            const opcoesProf = DB.listarProfessores().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
             return `
               <div class="py-2.5 space-y-1.5">
-                <p class="text-xs font-semibold text-slate-800">${t.nome} <span class="text-slate-400 font-normal">• ${t.turno} • ${dias}</span></p>
+                <p class="text-xs font-semibold text-slate-800">${esc(t.nome)} <span class="text-slate-400 font-normal">• ${esc(t.turno)} • ${dias}</span></p>
                 <div class="so-admin flex gap-1.5">
-                  <select id="orfa-prof-${t.id}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
+                  <select id="orfa-prof-${esc(t.id)}" class="flex-1 bg-slate-50 border-0 rounded-lg p-2 text-[11px] outline-none focus:ring-2 focus:ring-slate-900">
                     <option value="">Escolher professor...</option>
                     ${opcoesProf}
                   </select>
-                  <button onclick="atribuirProfessorTurmaOrfa('${t.id}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
+                  <button onclick="atribuirProfessorTurmaOrfa('${esc(t.id)}')" class="bg-slate-900 text-white text-[11px] font-medium px-3 rounded-lg">OK</button>
                 </div>
               </div>`;
           }).join('')
@@ -2466,7 +2466,7 @@
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span> LIVRES (${livres.length})
           </div>
           <p class="text-xs text-emerald-900 leading-relaxed font-medium">
-            ${livres.length ? livres.map(l => l.prof.nome).join(', ') : '<span class="text-slate-400">Ninguém livre</span>'}
+            ${livres.length ? livres.map(l => esc(l.prof.nome)).join(', ') : '<span class="text-slate-400">Ninguém livre</span>'}
           </p>
         </div>
         <div class="bg-blue-50/60 border border-blue-100 p-3 rounded-xl">
@@ -2474,7 +2474,7 @@
             <span class="w-2 h-2 rounded-full bg-blue-500"></span> EM AULA (${emAula.length})
           </div>
           <p class="text-xs text-blue-900 leading-relaxed font-medium">
-            ${emAula.length ? emAula.map(e => `${e.prof.nome} (${e.turma})`).join(', ') : '<span class="text-slate-400">Sem aulas hoje</span>'}
+            ${emAula.length ? emAula.map(e => `${esc(e.prof.nome)} (${esc(e.turma)})`).join(', ') : '<span class="text-slate-400">Sem aulas hoje</span>'}
           </p>
         </div>
         <div class="bg-rose-50/60 border border-rose-100 p-3 rounded-xl">
@@ -2484,9 +2484,9 @@
           <p class="text-xs text-rose-900 leading-relaxed font-medium space-x-1">
             ${ausentes.length
               ? ausentes.map(a => {
-                  if (a.substituto) return `<span>${a.prof.nome} (${a.motivo} • ${a.turno} → sub: ${a.substituto})</span>`;
-                  if (a.afetaTurma) return `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded">${a.prof.nome} (${a.motivo} • ${a.turno} • SEM SUBSTITUTO)</span>`;
-                  return `<span>${a.prof.nome} (${a.motivo} • ${a.turno} • sem aula, não precisa de substituto)</span>`;
+                  if (a.substituto) return `<span>${esc(a.prof.nome)} (${esc(a.motivo)} • ${esc(a.turno)} → sub: ${esc(a.substituto)})</span>`;
+                  if (a.afetaTurma) return `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded">${esc(a.prof.nome)} (${esc(a.motivo)} • ${esc(a.turno)} • SEM SUBSTITUTO)</span>`;
+                  return `<span>${esc(a.prof.nome)} (${esc(a.motivo)} • ${esc(a.turno)} • sem aula, não precisa de substituto)</span>`;
                 }).join(' ')
               : '<span class="text-slate-400">Nenhuma ausência</span>'}
           </p>
@@ -2504,12 +2504,12 @@
         ? lista.map(p => `
           <div class="py-2.5 flex justify-between items-center">
             <div>
-              <p class="text-xs font-semibold text-slate-800">${p.nome}</p>
-              <p class="text-[10px] text-slate-500">${p.disc || 'Sem disciplina'} • <span class="font-medium">${p.tipo}</span> • ${rotuloCarga(p)}</p>
+              <p class="text-xs font-semibold text-slate-800">${esc(p.nome)}</p>
+              <p class="text-[10px] text-slate-500">${esc(p.disc || 'Sem disciplina')} • <span class="font-medium">${esc(p.tipo)}</span> • ${rotuloCarga(p)}</p>
             </div>
             <div class="flex gap-1">
-              <button onclick="editarProfessor('${p.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
-              <button onclick="excluirProfessor('${p.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
+              <button onclick="editarProfessor('${esc(p.id)}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+              <button onclick="excluirProfessor('${esc(p.id)}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
             </div>
           </div>`).join('')
         : `<p class="text-xs text-slate-400 text-center py-4">Nenhum professor cadastrado.</p>`;
@@ -2640,13 +2640,13 @@
             return `
               <div class="py-2.5 flex justify-between items-center">
                 <div>
-                  <p class="text-xs font-semibold text-slate-800">${t.nome}</p>
-                  <p class="text-[10px] text-slate-500">${t.turno} • ${prof ? prof.nome : 'Sem professor'} • ${dias}</p>
+                  <p class="text-xs font-semibold text-slate-800">${esc(t.nome)}</p>
+                  <p class="text-[10px] text-slate-500">${esc(t.turno)} • ${prof ? esc(prof.nome) : 'Sem professor'} • ${dias}</p>
                   <p class="text-[10px] text-slate-400">${periodo}</p>
                 </div>
                 <div class="flex gap-1">
-                  <button onclick="editarTurma('${t.id}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
-                  <button onclick="excluirTurma('${t.id}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
+                  <button onclick="editarTurma('${esc(t.id)}')" class="botao-icone p-2 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800" title="Editar" aria-label="Editar">${icone('editar')}</button>
+                  <button onclick="excluirTurma('${esc(t.id)}')" class="botao-icone p-2 hover:bg-rose-50 rounded-lg text-rose-500 hover:text-rose-700" title="Excluir" aria-label="Excluir">${icone('excluir')}</button>
                 </div>
               </div>`;
           }).join('')
@@ -2817,7 +2817,7 @@
         return `
           <div class="bg-slate-50 p-3 rounded-xl">
             <div class="flex justify-between items-center mb-1.5">
-              <p class="text-xs font-semibold text-slate-800">${p.nome} <span class="font-normal text-slate-400">• ${r.horista ? 'Horista' : r.rotulo}</span></p>
+              <p class="text-xs font-semibold text-slate-800">${esc(p.nome)} <span class="font-normal text-slate-400">• ${r.horista ? 'Horista' : esc(r.rotulo)}</span></p>
               <p class="text-[10px] text-slate-400">${r.diasLetivos} dia(s) letivo(s) • ${r.horista ? 'aulas atribuídas' : 'carga'}: ${r.horasContrato}h no período</p>
             </div>
             ${!r.diasLetivos
