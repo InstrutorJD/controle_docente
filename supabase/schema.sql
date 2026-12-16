@@ -23,6 +23,7 @@
 --   inventario             — itens do inventário (só contas logadas veem)
 --   inventario_salas       — salas/locais cadastrados no inventário
 --   inventario_categorias  — categorias por tipo (Equipamento/Ferramenta, Consumo)
+--   reservas_notebooks     — reservas de notebooks das cases, por dia e turno
 -- =============================================================================
 
 
@@ -327,6 +328,120 @@ create policy "inventario_categorias: acesso" on public.inventario_categorias fo
 
 
 -- -----------------------------------------------------------------------------
+-- NOTEBOOKS (reservas)
+-- As cases e quantos notebooks cada uma tem vêm do inventário:
+--   notebook = item cuja descrição (ou categoria) começa com "Notebook";
+--   case     = a Sala/Local do item (ex.: "Case 1");
+--   total    = soma das quantidades desses itens na case.
+-- Qualquer pessoa com o link reserva (escolhe o nome na lista de professores) e
+-- cancela reservas de hoje em diante; reservas de dias passados só administradoras
+-- removem. O gatilho abaixo impede reservar mais notebooks do que a case tem.
+-- -----------------------------------------------------------------------------
+create table if not exists public.reservas_notebooks (
+  id            bigint generated always as identity primary key,
+  -- professor excluído: as reservas dele são apagadas junto
+  professor_id  bigint      not null references public.professores (id) on delete cascade,
+  case_nome     text        not null,
+  quantidade    integer     not null,
+  case_inteira  boolean     not null default false,
+  data          date        not null,
+  turno         text        not null,
+  criado_em     timestamptz not null default now(),
+
+  constraint reservas_notebooks_case_preenchida check (length(btrim(case_nome)) > 0),
+  constraint reservas_notebooks_quantidade_valida check (quantidade >= 1),
+  constraint reservas_notebooks_turno_valido check (turno in ('Manhã', 'Tarde', 'Noite'))
+);
+
+comment on table  public.reservas_notebooks              is 'Reservas de notebooks por dia e turno.';
+comment on column public.reservas_notebooks.case_nome    is 'Nome da case = Sala/Local dos notebooks no inventário.';
+comment on column public.reservas_notebooks.case_inteira is 'true = a case toda (quantidade = todos os notebooks dela no momento da reserva).';
+
+create index if not exists reservas_notebooks_dia_idx on public.reservas_notebooks (data, turno, case_nome);
+create index if not exists reservas_notebooks_professor_idx on public.reservas_notebooks (professor_id);
+
+-- Cases com notebooks e o total de cada uma. Roda com as permissões do dono para
+-- quem não entrou na conta ver só esses totais, sem abrir o inventário.
+create or replace function public.cases_notebooks()
+returns table (case_nome text, quantidade bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select btrim(i.local), sum(i.quantidade)::bigint
+  from public.inventario i
+  where btrim(i.local) <> ''
+    and (btrim(i.item) ilike 'notebook%' or btrim(coalesce(i.categoria, '')) ilike 'notebook%')
+  group by btrim(i.local)
+  having sum(i.quantidade) > 0;
+$$;
+
+revoke all on function public.cases_notebooks() from public;
+grant execute on function public.cases_notebooks() to anon, authenticated;
+
+-- Confere cada reserva nova: dia não passado, case existente e notebooks livres.
+-- A trava (advisory lock) faz duas reservas simultâneas da mesma case/dia/turno
+-- serem conferidas uma depois da outra.
+create or replace function public.conferir_reserva_notebook()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  capacidade bigint;
+  reservado  bigint;
+begin
+  new.case_nome := btrim(new.case_nome);
+  if new.data < (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'Esse dia já passou.';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(new.case_nome || '|' || new.data::text || '|' || new.turno));
+
+  select c.quantidade into capacidade from public.cases_notebooks() c where c.case_nome = new.case_nome;
+  if capacidade is null then
+    raise exception 'A case "%" não tem notebooks no inventário.', new.case_nome;
+  end if;
+  if new.case_inteira then
+    new.quantidade := capacidade;
+  end if;
+
+  select coalesce(sum(r.quantidade), 0) into reservado
+  from public.reservas_notebooks r
+  where r.case_nome = new.case_nome and r.data = new.data and r.turno = new.turno;
+
+  if reservado + new.quantidade > capacidade then
+    raise exception 'Só há % notebook(s) livre(s) na % nesse dia e turno.', greatest(capacidade - reservado, 0), new.case_nome;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists reservas_notebooks_conferir on public.reservas_notebooks;
+create trigger reservas_notebooks_conferir
+  before insert on public.reservas_notebooks
+  for each row execute function public.conferir_reserva_notebook();
+
+alter table public.reservas_notebooks enable row level security;
+
+-- sem update: para mudar, cancela e reserva de novo (o gatilho só confere inclusões)
+grant select, insert, delete on public.reservas_notebooks to anon, authenticated;
+revoke update on public.reservas_notebooks from anon, authenticated;
+grant usage, select on sequence public.reservas_notebooks_id_seq to anon, authenticated;
+
+drop policy if exists "reservas_notebooks: leitura"      on public.reservas_notebooks;
+drop policy if exists "reservas_notebooks: inclusão"     on public.reservas_notebooks;
+drop policy if exists "reservas_notebooks: cancelamento" on public.reservas_notebooks;
+create policy "reservas_notebooks: leitura"  on public.reservas_notebooks for select to anon, authenticated using (true);
+create policy "reservas_notebooks: inclusão" on public.reservas_notebooks for insert to anon, authenticated
+  with check (quantidade >= 1);
+create policy "reservas_notebooks: cancelamento" on public.reservas_notebooks for delete to anon, authenticated
+  using (data >= (now() at time zone 'America/Sao_Paulo')::date or public.eh_admin());
+
+
+-- -----------------------------------------------------------------------------
 -- TEMPO REAL
 -- Quando alguém altera uma tabela, as outras telas abertas se atualizam sozinhas.
 -- -----------------------------------------------------------------------------
@@ -338,7 +453,7 @@ begin
     create publication supabase_realtime;
   end if;
 
-  foreach tabela in array array['professores', 'turmas', 'ausencias', 'inventario', 'inventario_salas', 'inventario_categorias'] loop
+  foreach tabela in array array['professores', 'turmas', 'ausencias', 'inventario', 'inventario_salas', 'inventario_categorias', 'reservas_notebooks'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tabela

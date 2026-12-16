@@ -47,7 +47,7 @@ Se isso acontecer, reative na aba **Actions**.
 
 ## Segurança
 
-Quem abre o link só **consulta** a escala (calendário, status do dia, quadro do dia, pendências).
+Quem abre o link só **consulta** a escala (calendário, status do dia, quadro do dia, pendências) e pode **reservar notebooks**.
 Cadastrar, editar, remover e ver a **Produtividade** exige entrar como administradora (botão **🔐 Entrar**).
 
 | Administradora | E-mail |
@@ -64,6 +64,36 @@ As senhas **não ficam no repositório**, que é público. Elas são definidas n
   O hash vem vazio, o que desativa o login nesse modo. Para ativar, gere um com `await sha256('senha')` no console do navegador e use uma senha diferente da do Supabase.
   A conferência é feita na própria página, então isso só separa as telas e **não protege os dados**. Para proteção de verdade, use o Supabase.
 - A leitura dos dados continua pública, então a Produtividade fica escondida na tela, mas os números que ela usa podem ser lidos pela API por quem tiver o link.
+
+## Notebooks
+
+A aba **Notebooks** (menu lateral) serve para reservar os notebooks das cases. Ela é aberta a quem tem o link, sem login: a pessoa escolhe o próprio nome na lista de professores cadastrados.
+
+**De onde vêm as cases.** Elas saem do Inventário:
+
+- Um **notebook** é um item cuja descrição (ou categoria) começa com "Notebook", como *Notebook Dell*. Um item como *Carregador de notebook* não conta.
+- A **case** é a *Sala/Local* desse item, como *Case 1*.
+- A **quantidade** da case é a soma desses itens nela.
+
+Para cadastrar uma case com 20 notebooks, registre no Inventário "20 notebooks Dell" com Sala/Local "Case 1".
+
+**Como reservar.** Toque em **Reservar notebooks**, num dia do calendário ou numa célula do quadro *Livres hoje*. Depois escolha:
+
+- o seu nome;
+- o dia e o turno (Manhã, Tarde ou Noite);
+- a case;
+- a quantidade, ou **Case inteira**, que só aparece se ninguém reservou nada dela naquele turno.
+
+O nome, o turno e a case ficam lembrados no aparelho.
+
+**Mais detalhes:**
+
+- O quadro *Livres hoje* mostra quantos notebooks sobram em cada case e turno.
+- O calendário usa a mesma visão Semanal/Mensal da Escala. Cada reserva aparece como *Turno · Professor · Case (quantidade)*.
+- A janela de reserva lista as reservas do dia, com o nome de cada professor e o botão **Cancelar**.
+- O banco não deixa reservar mais notebooks do que a case tem, nem dias passados, mesmo com duas pessoas reservando ao mesmo tempo.
+- Qualquer pessoa cancela reservas de hoje em diante; as de dias passados, só administradoras.
+- Quem não está logado vê só o nome e o total de cada case (função `cases_notebooks()`). O resto do inventário continua fechado.
 
 ## Inventário
 
@@ -110,3 +140,4 @@ No modo navegador (sem Supabase), o inventário fica só no `localStorage`, e a 
 - **inventario**: sala/local, descrição, quantidade, tipo, categoria, responsável (nome digitado no aparelho), frase original, conta que lançou (preenchida pelo banco) e data
 - **inventario_salas**: nomes de salas/locais (sem repetir, sem diferenciar maiúsculas)
 - **inventario_categorias**: nome e tipo (`Equipamento/Ferramenta` ou `Consumo`)
+- **reservas_notebooks**: professor (apagada junto se o professor for excluído), case, quantidade, se é a case inteira, dia e turno (`Manhã`, `Tarde`, `Noite`)

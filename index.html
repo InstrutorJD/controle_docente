@@ -44,6 +44,9 @@
     .inv-tipo:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
     /* Tabela completa: filtro em uso fica destacado */
     .tg-ativo { box-shadow: inset 0 0 0 2px #0f172a; font-weight: 600; }
+    /* Notebooks: etiqueta da reserva quebra a linha em vez de cortar o nome; a lista não tem horário */
+    #nb-calendario .fc-daygrid-event, #nb-calendario .fc-event-title { white-space: normal !important; overflow: visible !important; }
+    #nb-calendario .fc-list-event-time { display: none; }
 
     /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
     .item-menu { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569; text-align: left; transition: background-color .15s, color .15s; }
@@ -94,14 +97,13 @@
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-      <button onclick="acaoMenu(() => abrirModal('ausencia'))" class="so-admin w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2.5 rounded-lg shadow-sm transition">
-        <span data-icone="mais" data-classe="w-4 h-4"></span> Registrar ausência
-      </button>
-
       <div class="space-y-0.5">
         <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Navegação</p>
         <button onclick="acaoMenu(irParaEscala)" data-tela="escala" class="item-menu ativo" aria-current="page">
           <span data-icone="calendario" data-classe="w-[18px] h-[18px]"></span> Escala
+        </button>
+        <button onclick="acaoMenu(() => mostrarTela('notebooks'))" data-tela="notebooks" class="item-menu">
+          <span data-icone="notebook" data-classe="w-[18px] h-[18px]"></span> Notebooks
         </button>
         <button onclick="acaoMenu(() => mostrarTela('inventario'))" data-tela="inventario" class="item-menu so-logado">
           <span data-icone="inventario" data-classe="w-[18px] h-[18px]"></span> Inventário
@@ -320,6 +322,90 @@
     </section>
     </details>
   </div>
+  </div>
+
+  <!-- TELA: NOTEBOOKS (reserva aberta a quem tem o link) -->
+  <div id="tela-notebooks" class="hidden">
+  <div class="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Notebooks</h1>
+        <p class="text-xs text-slate-500">Toque em um dia do calendário ou em Reservar.</p>
+      </div>
+      <button onclick="abrirReservaNotebook()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition">
+        <span data-icone="mais" data-classe="w-4 h-4"></span> Reservar notebooks
+      </button>
+    </div>
+
+    <!-- Quantos notebooks estão livres hoje em cada case e turno -->
+    <section id="nb-hoje" class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm"></section>
+
+    <main class="bg-white p-3 sm:p-4 md:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded" style="background:#fef3c7"></span> M = Manhã</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded" style="background:#e0f2fe"></span> T = Tarde</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded" style="background:#e0e7ff"></span> N = Noite</span>
+        <span class="text-slate-400">· Professor · Case (quantidade)</span>
+      </div>
+      <div id="nb-calendario" class="min-h-[450px]"></div>
+    </main>
+
+  </div>
+  </div>
+
+  <!-- MODAL: RESERVAR NOTEBOOKS -->
+  <div id="modal-nb-reserva" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50" onclick="if (event.target === this) fecharModal('modal-nb-reserva')">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-900">Reservar notebooks</h3>
+          <p id="nb-r-dia-extenso" class="text-[11px] text-slate-500"></p>
+        </div>
+        <button onclick="fecharModal('modal-nb-reserva')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
+      </div>
+
+      <div>
+        <label for="nb-r-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
+        <select id="nb-r-prof" onchange="guardarPrefNotebook()" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+      </div>
+
+      <div class="grid grid-cols-[auto_1fr] gap-2 items-end">
+        <div>
+          <label for="nb-r-data" class="text-[11px] text-slate-500 font-medium block mb-1">Dia</label>
+          <input id="nb-r-data" type="date" onchange="nbDataMudou()" class="bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+          <span id="nb-r-turno-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Turno</span>
+          <div id="nb-r-turnos" class="flex gap-1.5" role="group" aria-labelledby="nb-r-turno-rotulo"></div>
+        </div>
+      </div>
+
+      <div>
+        <span class="text-[11px] text-slate-500 font-medium block mb-1">Case</span>
+        <div id="nb-r-cases" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div>
+        <span id="nb-r-qtd-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Quantidade</span>
+        <div class="flex items-center gap-2" role="group" aria-labelledby="nb-r-qtd-rotulo">
+          <button type="button" onclick="nbMudarQtd(-1)" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Menos um notebook">−</button>
+          <input id="nb-r-qtd" type="number" inputmode="numeric" min="1" onchange="nbQtdDigitada(this.value)" aria-label="Quantidade de notebooks" class="w-16 h-11 text-center text-lg font-bold bg-slate-50 border-0 rounded-xl outline-none focus:ring-2 focus:ring-slate-900 disabled:text-slate-400">
+          <button type="button" onclick="nbMudarQtd(1)" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border border-slate-200 text-xl font-semibold text-slate-700 hover:bg-slate-100" aria-label="Mais um notebook">+</button>
+          <button type="button" id="nb-r-inteira" onclick="nbAlternarInteira()" class="flex-1 h-11 rounded-xl border-2 text-sm font-semibold disabled:opacity-40"></button>
+        </div>
+      </div>
+
+      <p id="nb-r-msg" role="status" aria-live="polite" class="min-h-[1rem] text-xs text-slate-500"></p>
+      <button id="nb-r-botao" onclick="confirmarReservaNotebook()" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-40 disabled:hover:bg-emerald-600">
+        <span data-icone="salvar" data-classe="w-5 h-5"></span> <span id="nb-r-botao-texto">Reservar</span>
+      </button>
+
+      <div class="border-t border-slate-100 pt-3 space-y-2">
+        <h4 class="text-xs font-bold text-slate-900">Reservas deste dia</h4>
+        <div id="nb-r-dia" class="space-y-2"></div>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: PROFESSOR / AUSÊNCIA -->
@@ -837,6 +923,7 @@
       microfone: '<rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
       salvar: '<path d="M20 6 9 17l-5-5"/>',
       importar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+      notebook: '<rect width="18" height="12" x="3" y="4" rx="2"/><path d="M2 20h20"/>',
       expandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
       colunas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M15 3v18"/>',
       anterior: '<path d="m15 18-6-6 6-6"/>',
@@ -894,7 +981,7 @@
     let telaDepoisDoLogin = null; // tela pedida antes de entrar na conta
 
     // A tela aberta fica no endereço (#inventario), para continuar nela ao atualizar a página
-    const TELAS = ['escala', 'inventario'];
+    const TELAS = ['escala', 'inventario', 'notebooks'];
     function telaDoEndereco() {
       const nome = decodeURIComponent(location.hash.slice(1));
       return TELAS.includes(nome) ? nome : 'escala';
@@ -918,8 +1005,7 @@
       }
       telaAtual = nome;
       guardarTelaNoEndereco(nome);
-      document.getElementById('tela-escala').classList.toggle('hidden', nome !== 'escala');
-      document.getElementById('tela-inventario').classList.toggle('hidden', nome !== 'inventario');
+      TELAS.forEach(t => document.getElementById('tela-' + t).classList.toggle('hidden', nome !== t));
       document.querySelectorAll('[data-tela]').forEach(b => {
         const ativo = b.dataset.tela === nome;
         b.classList.toggle('ativo', ativo);
@@ -927,11 +1013,13 @@
       });
       fecharMenu();
       window.scrollTo({ top: 0 });
+      if (nome !== 'inventario') pararMicrofone();
       if (nome === 'escala') {
-        pararMicrofone();
         if (calendar) calendar.updateSize(); // o calendário não mede tamanho enquanto escondido
-      } else {
+      } else if (nome === 'inventario') {
         abrirInventario();
+      } else {
+        abrirNotebooks();
       }
     }
 
@@ -1085,6 +1173,10 @@
           banco.ausencias = banco.ausencias.filter(a => a.professorId !== id);
           banco.ausencias.forEach(a => { if (a.substitutoId === id) a.substitutoId = null; });
         });
+        // reservas de notebook do professor saem junto (como no banco)
+        const reservas = lerReservasLocal();
+        reservas.reservas = reservas.reservas.filter(r => r.professorId !== id);
+        localStorage.setItem(RESERVAS_KEY, JSON.stringify(reservas));
       },
 
       async salvarTurma(dados) {
@@ -1191,8 +1283,49 @@
         const banco = lerInventarioLocal();
         banco.categorias = banco.categorias.filter(x => x.id !== id);
         localStorage.setItem(INVENTARIO_KEY, JSON.stringify(banco));
+      },
+
+      // Notebooks: as cases saem do inventário deste navegador; as reservas, de RESERVAS_KEY
+      async casesNotebooks() {
+        return casesDoInventario(lerInventarioLocal().itens);
+      },
+
+      async listarReservas(desde) {
+        return lerReservasLocal().reservas.filter(r => r.data >= desde);
+      },
+
+      // Mesmas regras do gatilho conferir_reserva_notebook do schema
+      async salvarReserva(d) {
+        if (d.data < hojeLocalISO()) throw new Error('esse dia já passou.');
+        const c = casesDoInventario(lerInventarioLocal().itens).find(x => x.nome === d.caseNome);
+        if (!c) throw new Error(`a case "${d.caseNome}" não tem notebooks no inventário.`);
+        const banco = lerReservasLocal();
+        const qtd = d.inteira ? c.quantidade : d.qtd;
+        const usados = banco.reservas
+          .filter(r => r.caseNome === d.caseNome && r.data === d.data && r.turno === d.turno)
+          .reduce((s, r) => s + r.qtd, 0);
+        if (usados + qtd > c.quantidade) throw new Error(`só há ${Math.max(0, c.quantidade - usados)} notebook(s) livre(s) na ${d.caseNome} nesse dia e turno.`);
+        banco.reservas.push({ id: String(banco.proximoId++), professorId: d.professorId, caseNome: d.caseNome, qtd, inteira: !!d.inteira, data: d.data, turno: d.turno });
+        localStorage.setItem(RESERVAS_KEY, JSON.stringify(banco));
+      },
+
+      async excluirReserva(id) {
+        const banco = lerReservasLocal();
+        banco.reservas = banco.reservas.filter(r => r.id !== id);
+        localStorage.setItem(RESERVAS_KEY, JSON.stringify(banco));
       }
     };
+
+    const RESERVAS_KEY = 'escala-docente:reservas-notebooks';
+
+    function lerReservasLocal() {
+      try {
+        const dados = JSON.parse(localStorage.getItem(RESERVAS_KEY)) || {};
+        return { reservas: Array.isArray(dados.reservas) ? dados.reservas : [], proximoId: dados.proximoId || 1 };
+      } catch (e) {
+        return { reservas: [], proximoId: 1 };
+      }
+    }
 
     const INVENTARIO_KEY = 'escala-docente:inventario';
 
@@ -1246,6 +1379,10 @@
         id: String(r.id), local: r.local || '', item: r.item, qtd: r.quantidade,
         tipo: r.tipo || '', categoria: r.categoria || '', resp: r.responsavel || '',
         fala: r.fala || '', por: r.registrado_por || '', criadoEm: r.criado_em
+      }),
+      reserva: (r) => ({
+        id: String(r.id), professorId: String(r.professor_id), caseNome: r.case_nome,
+        qtd: r.quantidade, inteira: !!r.case_inteira, data: r.data, turno: r.turno
       })
     };
 
@@ -1392,6 +1529,42 @@
 
       async excluirCategoriaInventario(id) {
         checar(await sb.from('inventario_categorias').delete().eq('id', id));
+      },
+
+      // Notebooks: as cases vêm de uma função do banco (cases_notebooks), que entrega só
+      // o nome e o total de cada case; o inventário em si continua fechado para quem não entrou.
+      async casesNotebooks() {
+        return checar(await sb.rpc('cases_notebooks')).map(r => ({ nome: r.case_nome, quantidade: Number(r.quantidade) }));
+      },
+
+      async listarReservas(desde) {
+        const lista = [];
+        for (let de = 0; ; de += 1000) {
+          const pagina = checar(await sb.from('reservas_notebooks').select('*').gte('data', desde).order('id').range(de, de + 999));
+          lista.push(...pagina.map(doBanco.reserva));
+          if (pagina.length < 1000) return lista;
+        }
+      },
+
+      // O banco confere se há notebooks livres (gatilho conferir_reserva_notebook)
+      async salvarReserva(d) {
+        checar(await sb.from('reservas_notebooks').insert({
+          professor_id: Number(d.professorId), case_nome: d.caseNome, quantidade: d.qtd,
+          case_inteira: !!d.inteira, data: d.data, turno: d.turno
+        }));
+      },
+
+      async excluirReserva(id) {
+        const apagadas = checar(await sb.from('reservas_notebooks').delete().eq('id', id).select('id'));
+        if (!apagadas.length) throw new Error('a reserva não pôde ser cancelada (o dia já passou ou ela já foi removida).');
+      },
+
+      assinarReservas(aoMudar) {
+        let espera;
+        const canal = sb.channel('reservas-notebooks');
+        canal.on('postgres_changes', { event: '*', schema: 'public', table: 'reservas_notebooks' },
+          () => { clearTimeout(espera); espera = setTimeout(aoMudar, 300); });
+        canal.subscribe();
       },
 
       assinarInventario(aoMudar) {
@@ -2030,7 +2203,7 @@
       }
       const tipoDaVisao = (v) => v === 'mensal' ? 'dayGridMonth' : (ehMobile() ? 'listWeek' : 'dayGridWeek');
       const marcarBotaoVisao = () => {
-        document.querySelectorAll('.fc-semanal-button, .fc-mensal-button').forEach(b => {
+        document.querySelectorAll('#calendar .fc-semanal-button, #calendar .fc-mensal-button').forEach(b => {
           const ativo = b.classList.contains(`fc-${visaoEscolhida}-button`);
           b.classList.toggle('fc-button-active', ativo);
           b.setAttribute('aria-pressed', ativo);
@@ -2118,6 +2291,7 @@
       // Volta para a tela em que a pessoa estava antes de atualizar a página
       // (sem login, o inventário pede para entrar). A conta do inventário sempre abre na aba dela.
       if (usuariaAtual?.papel === 'inventario' || telaDoEndereco() === 'inventario') mostrarTela('inventario');
+      else if (telaDoEndereco() === 'notebooks') mostrarTela('notebooks');
       guardarTelaNoEndereco(telaAtual); // sem login, o endereço volta para a Escala (o login leva ao inventário se entrar)
 
       document.getElementById('overlay-carregando').classList.add('hidden');
@@ -2857,6 +3031,7 @@
       atualizarBadgeTurmasOrfas();
       const quadroAberto = !document.getElementById('modal-quadro-dia').classList.contains('hidden');
       if (quadroAberto && quadroDiaAtual) abrirQuadroDia(quadroDiaAtual);
+      if (nb.carregado) desenharNotebooks(); // nomes de professores nas reservas
     }
 
     /* ---------------- QUADRO GERAL DO DIA ---------------- */
@@ -3014,6 +3189,451 @@
       atualizarPainelStatus(dataSelecionadaAtual);
       atualizarBadgePendencias();
       fecharModal('modal');
+    }
+
+    /* ==========================================================================
+       NOTEBOOKS
+       Reserva de notebooks por dia e turno, aberta a quem tem o link: a pessoa
+       escolhe o próprio nome na lista de professores. As cases e quantos notebooks
+       cada uma tem vêm do inventário:
+         - notebook = item cuja descrição (ou categoria) começa com "Notebook";
+         - case     = a Sala/Local do item (ex.: "Case 1");
+         - total    = soma das quantidades desses itens na case.
+       Reserva uma quantidade ou a case inteira. O banco confere se há notebooks
+       livres (supabase/schema.sql, gatilho conferir_reserva_notebook).
+       ========================================================================== */
+
+    const TURNOS_NB = ['Manhã', 'Tarde', 'Noite'];
+    const CORES_TURNO_NB = { 'Manhã': ['#fef3c7', '#78350f'], 'Tarde': ['#e0f2fe', '#0c4a6e'], 'Noite': ['#e0e7ff', '#312e81'] };
+    const CHAVE_PREF_NB = 'escala-docente:notebooks-preferencias'; // nome, turno e case lembrados no aparelho
+
+    const nb = {
+      cases: [],        // [{ nome, quantidade }]
+      reservas: [],     // [{ id, professorId, caseNome, qtd, inteira, data, turno }]
+      carregado: false,
+      erro: '',
+      assinado: false,  // tempo real já ligado
+      calendario: null, // FullCalendar da tela
+      range: null,      // { inicio, fim } visível no calendário (fim exclusivo)
+      form: { data: '', turno: 'Manhã', caseNome: '', qtd: 1, inteira: false }
+    };
+
+    function ehNotebook(r) {
+      return Fala.norm(r.item).trim().startsWith('notebook') || Fala.norm(r.categoria).trim().startsWith('notebook');
+    }
+
+    // Itens do inventário → [{ nome da case, quantidade de notebooks }] (o mesmo que cases_notebooks() no banco)
+    function casesDoInventario(itens) {
+      const total = new Map();
+      for (const r of itens) {
+        const nome = String(r.local || '').trim();
+        if (nome && ehNotebook(r)) total.set(nome, (total.get(nome) || 0) + (Number(r.qtd) || 0));
+      }
+      return [...total].filter(([, q]) => q > 0).map(([nome, quantidade]) => ({ nome, quantidade }));
+    }
+
+    const porNomeDeCase = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }); // Case 2 antes de Case 10
+
+    function reservasNotebook(data, turno, caseNome) {
+      return nb.reservas.filter(r => r.data === data && (!turno || r.turno === turno) && (!caseNome || r.caseNome === caseNome));
+    }
+
+    function livresNaCase(c, data, turno) {
+      return Math.max(0, c.quantidade - reservasNotebook(data, turno, c.nome).reduce((s, r) => s + r.qtd, 0));
+    }
+
+    function nomeDoProfessor(id) {
+      return DB.getProfessor(id)?.nome || 'Professor removido';
+    }
+
+    function descricaoReserva(r) {
+      return r.inteira ? `${r.caseNome} inteira (${r.qtd})` : `${r.caseNome} · ${plural(r.qtd, 'notebook', 'notebooks')}`;
+    }
+
+    function dataPorExtenso(dataISO) {
+      const t = new Date(dataISO + 'T00:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+
+    function turnoAgora() {
+      const h = new Date().getHours();
+      return h < 12 ? 'Manhã' : h < 18 ? 'Tarde' : 'Noite';
+    }
+
+    async function abrirNotebooks() {
+      if (!nb.calendario) criarCalendarioNotebooks();
+      else nb.calendario.updateSize(); // o calendário não mede tamanho enquanto escondido
+      if (!nb.carregado) desenharDisponibilidadeHoje();
+      await recarregarNotebooks();
+      // Supabase: reservas feitas em outros aparelhos aparecem sozinhas
+      if (USAR_SUPABASE && !nb.assinado) {
+        nb.assinado = true;
+        RepoSupabase.assinarReservas(() => recarregarNotebooks());
+      }
+    }
+
+    async function recarregarNotebooks() {
+      try {
+        const [cases, reservas] = await Promise.all([
+          Repo.casesNotebooks(),
+          Repo.listarReservas(addDiasISO(hojeLocalISO(), -366)) // o último ano basta para o calendário
+        ]);
+        nb.cases = cases.sort(porNomeDeCase);
+        nb.reservas = reservas;
+        nb.carregado = true;
+        nb.erro = '';
+      } catch (e) {
+        console.error('Falha ao carregar os notebooks', e);
+        nb.erro = e.message;
+      }
+      desenharNotebooks();
+    }
+
+    function desenharNotebooks() {
+      desenharDisponibilidadeHoje();
+      atualizarCalendarioNotebooks();
+      desenharModalReserva();
+    }
+
+    // Quadro "Livres hoje": uma linha por case, uma coluna por turno; tocar abre a reserva já preenchida
+    function desenharDisponibilidadeHoje() {
+      const el = document.getElementById('nb-hoje');
+      if (!nb.carregado) {
+        el.innerHTML = nb.erro
+          ? `<p class="text-xs text-rose-600">Não foi possível carregar os notebooks: ${esc(nb.erro)}${USAR_SUPABASE ? '<br><span class="text-slate-400">Confira se o supabase/schema.sql atualizado foi executado.</span>' : ''}</p>`
+          : '<p class="text-xs text-slate-400">Carregando notebooks...</p>';
+        return;
+      }
+      if (!nb.cases.length) {
+        el.innerHTML = `
+          <p class="text-sm font-semibold text-slate-900">Nenhum notebook no inventário ainda.</p>
+          <p class="text-xs text-slate-500 mt-1">No Inventário, cadastre um item com a descrição começando por “Notebook” (ex.: Notebook Dell) e, em Sala/Local, o nome da case (ex.: Case 1). A quantidade do item é o número de notebooks da case.</p>`;
+        return;
+      }
+      const hoje = hojeLocalISO();
+      const total = nb.cases.reduce((s, c) => s + c.quantidade, 0);
+      const feriado = DB.getFeriado(hoje);
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Livres hoje${feriado ? ` <span class="normal-case font-medium text-amber-700">· Feriado: ${esc(feriado)}</span>` : ''}</span>
+          <span class="text-xs text-slate-500">${plural(nb.cases.length, 'case', 'cases')} · ${plural(total, 'notebook', 'notebooks')}</span>
+        </div>
+        <div class="overflow-x-auto -mx-1">
+          <table class="w-full text-sm">
+            <thead><tr class="text-[11px] text-slate-500">
+              <th scope="col" class="text-left font-semibold py-1 px-1">Case <span class="sm:hidden font-normal">· livres</span></th>
+              ${TURNOS_NB.map(t => `<th scope="col" class="font-semibold py-1 px-1 text-center">${t}</th>`).join('')}
+            </tr></thead>
+            <tbody>${nb.cases.map(c => `
+              <tr class="border-t border-slate-100">
+                <td class="py-1.5 px-1 font-semibold text-slate-900 whitespace-nowrap">${esc(c.nome)} <span class="font-normal text-xs text-slate-400">(${c.quantidade})</span></td>
+                ${TURNOS_NB.map(t => {
+                  const livres = livresNaCase(c, hoje, t);
+                  return `<td class="py-1 px-1 text-center">
+                    <button data-case="${esc(c.nome)}" onclick="abrirReservaNotebook({ turno: '${t}', caseNome: this.dataset.case })"
+                      class="w-full sm:min-w-[5.5rem] rounded-lg px-2 py-1.5 text-xs font-bold tabular-nums ${livres ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'}">
+                      ${livres ? `${livres}<span class="hidden sm:inline"> ${livres === 1 ? 'livre' : 'livres'}</span>` : '<span class="sm:hidden">0</span><span class="hidden sm:inline">Esgotada</span>'}
+                    </button></td>`;
+                }).join('')}
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    /* ---------------- CALENDÁRIO (mesmo jeito do da Escala) ---------------- */
+
+    function criarCalendarioNotebooks() {
+      const ehMobile = () => window.innerWidth < 640;
+      // Semanal/Mensal: a mesma escolha da Escala, lembrada no aparelho
+      const CHAVE_VISAO = 'escala-docente:visao';
+      let visao;
+      try { visao = localStorage.getItem(CHAVE_VISAO); } catch (e) { /* sem armazenamento */ }
+      if (visao !== 'mensal') visao = 'semanal';
+      const tipoDaVisao = (v) => v === 'mensal' ? 'dayGridMonth' : (ehMobile() ? 'listWeek' : 'dayGridWeek');
+      const marcarBotaoVisao = () => {
+        document.querySelectorAll('#nb-calendario .fc-semanal-button, #nb-calendario .fc-mensal-button').forEach(b => {
+          const ativo = b.classList.contains(`fc-${visao}-button`);
+          b.classList.toggle('fc-button-active', ativo);
+          b.setAttribute('aria-pressed', ativo);
+        });
+      };
+      const trocarVisao = (v) => {
+        visao = v;
+        try { localStorage.setItem(CHAVE_VISAO, v); } catch (e) { /* sem armazenamento */ }
+        nb.calendario.changeView(tipoDaVisao(v));
+        marcarBotaoVisao();
+      };
+
+      nb.calendario = new FullCalendar.Calendar(document.getElementById('nb-calendario'), {
+        initialView: tipoDaVisao(visao),
+        locale: 'pt-br',
+        firstDay: 0,
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'semanal,mensal' },
+        buttonText: { today: 'Hoje' },
+        noEventsText: 'Nenhuma reserva nesta semana',
+        customButtons: {
+          semanal: { text: 'Semanal', click: () => trocarVisao('semanal') },
+          mensal: { text: 'Mensal', click: () => trocarVisao('mensal') }
+        },
+        views: {
+          dayGridWeek: { dayMaxEvents: false },
+          listWeek: { listDayFormat: { weekday: 'long', day: 'numeric', month: 'long' }, listDaySideFormat: false }
+        },
+        dayMaxEvents: 6,
+        height: 'auto',
+        eventOrder: 'ordem,title',
+        navLinks: true,
+        navLinkDayClick: (data) => abrirReservaNotebook({ data: hojeLocalISO(data) }),
+        dateClick: (info) => abrirReservaNotebook({ data: info.dateStr }),
+        eventClick: (info) => abrirReservaNotebook({ data: hojeLocalISO(info.event.start), turno: info.event.extendedProps.turno }),
+        datesSet: (info) => {
+          nb.range = { inicio: hojeLocalISO(info.start), fim: hojeLocalISO(info.end) };
+          atualizarCalendarioNotebooks();
+          marcarBotaoVisao();
+        },
+        windowResize: () => {
+          const tipo = tipoDaVisao(visao);
+          if (nb.calendario.view.type !== tipo) nb.calendario.changeView(tipo);
+        }
+      });
+      nb.calendario.render();
+    }
+
+    // Uma etiqueta por reserva: "M · Ana Souza · Case 1 (5)", na cor do turno
+    function atualizarCalendarioNotebooks() {
+      const cal = nb.calendario;
+      if (!cal || !nb.range) return;
+      cal.removeAllEvents();
+      const { inicio, fim } = nb.range;
+      const anos = new Set([inicio.slice(0, 4), fim.slice(0, 4)].map(Number));
+      anos.forEach(ano => feriadosDoAno(ano).filter(f => f.data >= inicio && f.data < fim).forEach(f => cal.addEvent({
+        id: 'nb-feriado-' + f.data, title: '📅 ' + f.nome, start: f.data, allDay: true,
+        backgroundColor: '#e2e8f0', textColor: '#334155', borderColor: 'transparent', extendedProps: { ordem: -1 }
+      })));
+      nb.reservas.filter(r => r.data >= inicio && r.data < fim).forEach(r => {
+        const [fundo, texto] = CORES_TURNO_NB[r.turno] || ['#e2e8f0', '#334155'];
+        cal.addEvent({
+          id: 'nb-' + r.id,
+          title: `${r.turno[0]} · ${nomeDoProfessor(r.professorId)} · ${r.caseNome} (${r.inteira ? 'inteira' : r.qtd})`,
+          start: r.data, allDay: true,
+          backgroundColor: fundo, textColor: texto, borderColor: 'transparent',
+          extendedProps: { turno: r.turno, ordem: TURNOS_NB.indexOf(r.turno) }
+        });
+      });
+    }
+
+    /* ---------------- JANELA DE RESERVA ---------------- */
+
+    function lerPrefNotebook() {
+      try { return JSON.parse(localStorage.getItem(CHAVE_PREF_NB)) || {}; } catch (e) { return {}; }
+    }
+
+    function guardarPrefNotebook() {
+      try {
+        localStorage.setItem(CHAVE_PREF_NB, JSON.stringify({
+          professorId: document.getElementById('nb-r-prof').value, turno: nb.form.turno, caseNome: nb.form.caseNome
+        }));
+      } catch (e) { /* sem armazenamento */ }
+    }
+
+    function msgReserva(texto, erro) {
+      const el = document.getElementById('nb-r-msg');
+      el.textContent = texto;
+      el.className = 'min-h-[1rem] text-xs ' + (erro ? 'text-rose-600 font-semibold' : 'text-emerald-700 font-semibold');
+    }
+
+    // pre: { data, turno, caseNome } já escolhidos (dia do calendário, célula do "Livres hoje")
+    function abrirReservaNotebook(pre = {}) {
+      const pref = lerPrefNotebook();
+      nb.form = {
+        data: pre.data || hojeLocalISO(),
+        turno: pre.turno || (TURNOS_NB.includes(pref.turno) ? pref.turno : turnoAgora()),
+        caseNome: pre.caseNome || pref.caseNome || '',
+        qtd: 1,
+        inteira: false
+      };
+      const select = document.getElementById('nb-r-prof');
+      select.innerHTML = '<option value="">Escolha o seu nome</option>' +
+        DB.listarProfessores().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+      select.value = DB.getProfessor(pref.professorId) ? pref.professorId : '';
+      const campoData = document.getElementById('nb-r-data');
+      campoData.value = nb.form.data;
+      campoData.min = hojeLocalISO();
+      msgReserva('');
+      document.getElementById('modal-nb-reserva').classList.remove('hidden');
+      desenharModalReserva();
+      if (!select.value && window.innerWidth >= 640) select.focus();
+      // confere de novo o inventário (alguém pode ter cadastrado notebooks agora há pouco)
+      recarregarNotebooks();
+    }
+
+    function modalReservaAberto() {
+      return !document.getElementById('modal-nb-reserva').classList.contains('hidden');
+    }
+
+    function desenharModalReserva() {
+      if (!modalReservaAberto()) return;
+      const f = nb.form;
+      const passado = f.data < hojeLocalISO();
+      const feriado = DB.getFeriado(f.data);
+      document.getElementById('nb-r-dia-extenso').textContent = dataPorExtenso(f.data) + (feriado ? ' · Feriado: ' + feriado : '');
+
+      document.getElementById('nb-r-turnos').innerHTML = TURNOS_NB.map(t => `
+        <button type="button" onclick="nbEscolherTurno('${t}')" aria-pressed="${t === f.turno}"
+          class="flex-1 py-2.5 rounded-lg text-sm font-semibold border ${t === f.turno ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${t}</button>`).join('');
+
+      // Case escolhida sem notebook livre (ou que sumiu do inventário): passa para a primeira com vaga
+      const livresDe = (c) => livresNaCase(c, f.data, f.turno);
+      let c = nb.cases.find(x => x.nome === f.caseNome);
+      if (!c || !livresDe(c)) {
+        c = nb.cases.find(x => livresDe(x) > 0) || c;
+        f.caseNome = c ? c.nome : '';
+      }
+      const livres = c ? livresDe(c) : 0;
+
+      const casesEl = document.getElementById('nb-r-cases');
+      casesEl.innerHTML = !nb.cases.length
+        ? `<p class="col-span-2 text-xs text-slate-500 bg-slate-50 rounded-lg p-3">${nb.carregado ? 'Nenhum notebook no inventário ainda.' : (nb.erro ? esc('Não foi possível carregar: ' + nb.erro) : 'Carregando...')}</p>`
+        : nb.cases.map(x => {
+            const l = livresDe(x), ativo = x === c;
+            return `
+              <button type="button" data-case="${esc(x.nome)}" onclick="nbEscolherCase(this.dataset.case)" ${l ? '' : 'disabled'} aria-pressed="${ativo}"
+                class="text-left rounded-xl border-2 px-3 py-2.5 transition ${ativo ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-400'} disabled:opacity-40 disabled:hover:border-slate-200">
+                <span class="block text-sm font-bold text-slate-900 truncate">${esc(x.nome)}</span>
+                <span class="block text-xs ${l ? 'text-emerald-700' : 'text-rose-600'}">${l ? `${l} de ${x.quantidade} ${l === 1 ? 'livre' : 'livres'}` : 'Esgotada'}</span>
+              </button>`;
+          }).join('');
+
+      // Quantidade ou case inteira (só se ninguém reservou nada dela nesse dia e turno)
+      const podeInteira = !!c && livres === c.quantidade;
+      if (f.inteira && !podeInteira) f.inteira = false;
+      f.qtd = Math.min(Math.max(1, f.qtd), Math.max(1, livres));
+      const campoQtd = document.getElementById('nb-r-qtd');
+      campoQtd.value = f.inteira ? c.quantidade : f.qtd;
+      campoQtd.max = Math.max(1, livres);
+      campoQtd.disabled = f.inteira;
+      const inteira = document.getElementById('nb-r-inteira');
+      inteira.textContent = c ? `Case inteira (${c.quantidade})` : 'Case inteira';
+      inteira.disabled = !podeInteira;
+      inteira.setAttribute('aria-pressed', f.inteira);
+      inteira.className = 'flex-1 h-11 rounded-xl border-2 text-sm font-semibold disabled:opacity-40 ' +
+        (f.inteira ? 'bg-slate-900 border-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-100');
+
+      const botao = document.getElementById('nb-r-botao');
+      botao.disabled = passado || !c || !livres;
+      document.getElementById('nb-r-botao-texto').textContent = passado ? 'Esse dia já passou'
+        : !c ? 'Reservar'
+        : !livres ? 'Sem notebooks livres neste turno'
+        : f.inteira ? `Reservar a ${c.nome} inteira`
+        : `Reservar ${plural(f.qtd, 'notebook', 'notebooks')} da ${c.nome}`;
+
+      // Reservas do dia, por turno, com o nome de cada professor
+      const doDia = nb.reservas.filter(r => r.data === f.data);
+      const podeCancelar = !passado || ehAdmin();
+      document.getElementById('nb-r-dia').innerHTML = !doDia.length
+        ? '<p class="text-xs text-slate-400">Nenhuma reserva neste dia.</p>'
+        : TURNOS_NB.map(t => {
+            const doTurno = doDia.filter(r => r.turno === t)
+              .sort((a, b) => a.caseNome.localeCompare(b.caseNome, 'pt-BR', { numeric: true }) || nomeDoProfessor(a.professorId).localeCompare(nomeDoProfessor(b.professorId), 'pt-BR'));
+            if (!doTurno.length) return '';
+            return `
+              <div>
+                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">${t}</p>
+                <div class="divide-y divide-slate-100">${doTurno.map(r => `
+                  <div class="py-1.5 flex items-center justify-between gap-2">
+                    <span class="min-w-0 text-sm">
+                      <span class="font-semibold text-slate-900">${esc(nomeDoProfessor(r.professorId))}</span>
+                      <span class="text-slate-500">· ${esc(descricaoReserva(r))}</span>
+                    </span>
+                    ${podeCancelar ? `<button onclick="cancelarReservaNotebook('${esc(r.id)}')" class="shrink-0 text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg">Cancelar</button>` : ''}
+                  </div>`).join('')}
+                </div>
+              </div>`;
+          }).join('');
+    }
+
+    function nbDataMudou() {
+      nb.form.data = document.getElementById('nb-r-data').value || hojeLocalISO();
+      nb.form.inteira = false;
+      msgReserva('');
+      desenharModalReserva();
+    }
+
+    function nbEscolherTurno(turno) {
+      nb.form.turno = turno;
+      nb.form.inteira = false;
+      msgReserva('');
+      guardarPrefNotebook();
+      desenharModalReserva();
+    }
+
+    function nbEscolherCase(nome) {
+      nb.form.caseNome = nome;
+      nb.form.inteira = false;
+      nb.form.qtd = 1;
+      msgReserva('');
+      guardarPrefNotebook();
+      desenharModalReserva();
+    }
+
+    function nbMudarQtd(delta) {
+      nb.form.inteira = false;
+      nb.form.qtd += delta;
+      desenharModalReserva();
+    }
+
+    function nbQtdDigitada(valor) {
+      nb.form.inteira = false;
+      nb.form.qtd = parseInt(valor, 10) || 1;
+      desenharModalReserva();
+    }
+
+    function nbAlternarInteira() {
+      nb.form.inteira = !nb.form.inteira;
+      desenharModalReserva();
+    }
+
+    async function confirmarReservaNotebook() {
+      const f = nb.form;
+      const select = document.getElementById('nb-r-prof');
+      const professorId = select.value;
+      if (!professorId) { msgReserva('Escolha o seu nome na lista de professores.', true); select.focus(); return; }
+      const c = nb.cases.find(x => x.nome === f.caseNome);
+      if (!c) return msgReserva('Escolha a case.', true);
+      if (f.data < hojeLocalISO()) return msgReserva('Esse dia já passou.', true);
+      const qtd = f.inteira ? c.quantidade : f.qtd;
+      if (qtd > livresNaCase(c, f.data, f.turno)) return msgReserva('Não há notebooks livres suficientes nessa case.', true);
+
+      const botao = document.getElementById('nb-r-botao');
+      botao.disabled = true;
+      guardarPrefNotebook();
+      let mensagem, erro = false;
+      try {
+        await Repo.salvarReserva({ professorId, caseNome: c.nome, qtd, inteira: f.inteira, data: f.data, turno: f.turno });
+        mensagem = `Reservado: ${descricaoReserva({ caseNome: c.nome, qtd, inteira: f.inteira })}, ${f.turno.toLowerCase()}, para ${nomeDoProfessor(professorId)}.`;
+        nb.form.qtd = 1;
+        nb.form.inteira = false;
+      } catch (e) {
+        mensagem = 'Não foi possível reservar: ' + e.message;
+        erro = true;
+      }
+      await recarregarNotebooks(); // mostra a reserva nova (ou o que outra pessoa reservou antes)
+      msgReserva(mensagem, erro);
+    }
+
+    async function cancelarReservaNotebook(id) {
+      const r = nb.reservas.find(x => x.id === id);
+      if (!r) return;
+      const [, mes, dia] = r.data.split('-');
+      if (!await confirmar(`Cancelar a reserva de ${nomeDoProfessor(r.professorId)}?\n${descricaoReserva(r)} · ${r.turno} · ${dia}/${mes}`)) return;
+      try {
+        await Repo.excluirReserva(id);
+        await recarregarNotebooks();
+        msgReserva('Reserva cancelada.');
+      } catch (e) {
+        avisar('Não foi possível cancelar: ' + e.message);
+      }
     }
 
     /* ==========================================================================
