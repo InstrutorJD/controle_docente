@@ -3674,32 +3674,143 @@
       return new Blob([...partes, ...diretorio, fim], { type: tipo });
     }
 
-    // abas: [{ nome, larguras: [..], linhas: [[cabeçalho...], [valores...], ...] }]
+    /* Gera um .xlsx com estilo: título, cabeçalho escuro, linhas alternadas, bordas,
+       filtro, cabeçalho congelado, linha de total (SUBTOTAL, que respeita o filtro)
+       e impressão em paisagem ajustada à largura da página.
+
+       abas: [{
+         nome, titulo, subtitulo,
+         colunas: [{ titulo, tipo: 'texto' | 'centro' | 'numero' | 'data' | 'longo', min, max }],
+         linhas: [[valores...]],             // 'data' recebe um Date (ou vazio)
+         total: { rotulo, soma: [índices], contar: índice }   // opcional
+       }] */
     function gerarXlsx(abas) {
-      const xmlEsc = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const xmlEsc = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
       const M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
       const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
       const P = 'http://schemas.openxmlformats.org/package/2006/';
-      const coluna = i => String.fromCharCode(65 + i);
-      const celula = (v, c, l, negrito) => {
-        const ref = coluna(c) + l;
-        return typeof v === 'number'
-          ? `<c r="${ref}"${negrito ? ' s="1"' : ''}><v>${v}</v></c>`
-          : `<c r="${ref}" t="inlineStr"${negrito ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      const coluna = i => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
+
+      // ---- estilos ----
+      // fontes: 0 normal, 1 negrito, 2 negrito branco, 3 título, 4 subtítulo
+      const fontes = [
+        '<font><sz val="11"/><color rgb="FF1E293B"/><name val="Calibri"/></font>',
+        '<font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>',
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+        '<font><b/><sz val="16"/><color rgb="FF0F172A"/><name val="Calibri"/></font>',
+        '<font><i/><sz val="10"/><color rgb="FF64748B"/><name val="Calibri"/></font>'
+      ];
+      const solido = cor => `<fill><patternFill patternType="solid"><fgColor rgb="${cor}"/><bgColor indexed="64"/></patternFill></fill>`;
+      // preenchimentos: 0 e 1 obrigatórios, 2 cabeçalho, 3 linha alternada, 4 total
+      const preenchimentos = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
+        solido('FF1E293B'), solido('FFF1F5F9'), solido('FFE2E8F0')];
+      const fina = (lado, cor = 'FFCBD5E1', estilo = 'thin') => `<${lado} style="${estilo}"><color rgb="${cor}"/></${lado}>`;
+      // bordas: 0 nenhuma, 1 fina em volta, 2 total (linha forte em cima)
+      const bordas = ['<border><left/><right/><top/><bottom/><diagonal/></border>',
+        `<border>${fina('left')}${fina('right')}${fina('top')}${fina('bottom')}<diagonal/></border>`,
+        `<border>${fina('left')}${fina('right')}${fina('top', 'FF1E293B', 'medium')}${fina('bottom')}<diagonal/></border>`];
+      const formatos = { data: 164, numero: 165, registros: 166 };
+      const numFmts = `<numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/><numFmt numFmtId="165" formatCode="#,##0"/><numFmt numFmtId="166" formatCode="#,##0 &quot;registros&quot;"/></numFmts>`;
+
+      const xfs = [], estilo = {};
+      const novoEstilo = (nome, { fonte = 0, fundo = 0, borda = 0, fmt = 0, h = 'left', v = 'center', quebra = false }) => {
+        estilo[nome] = xfs.length;
+        xfs.push(`<xf numFmtId="${fmt}" fontId="${fonte}" fillId="${fundo}" borderId="${borda}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="${v}"${quebra ? ' wrapText="1"' : ''}/></xf>`);
       };
+      novoEstilo('padrao', {});
+      novoEstilo('titulo', { fonte: 3 });
+      novoEstilo('subtitulo', { fonte: 4 });
+      novoEstilo('cabecalho', { fonte: 2, fundo: 2, borda: 1, h: 'center', quebra: true });
+      const tipos = {
+        texto: { h: 'left' },
+        centro: { h: 'center' },
+        numero: { h: 'center', fmt: formatos.numero, fonte: 1 },
+        data: { h: 'center', fmt: formatos.data },
+        longo: { h: 'left', quebra: true }
+      };
+      for (const [tipo, o] of Object.entries(tipos)) {
+        novoEstilo(tipo, { ...o, borda: 1 });
+        novoEstilo(tipo + '-alt', { ...o, borda: 1, fundo: 3 });
+      }
+      novoEstilo('total-rotulo', { fonte: 1, fundo: 4, borda: 2 });
+      novoEstilo('total-numero', { fonte: 1, fundo: 4, borda: 2, h: 'center', fmt: formatos.numero });
+      novoEstilo('total-registros', { fonte: 1, fundo: 4, borda: 2, h: 'center', fmt: formatos.registros });
+      const estilos = `${X}<styleSheet xmlns="${M}">${numFmts}<fonts count="${fontes.length}">${fontes.join('')}</fonts><fills count="${preenchimentos.length}">${preenchimentos.join('')}</fills><borders count="${bordas.length}">${bordas.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs></styleSheet>`;
+
+      // ---- células ----
+      // data → número de série do Excel, no horário local
+      const serialExcel = d => (d.getTime() - d.getTimezoneOffset() * 60000) / 86400000 + 25569;
+      const celula = (ref, v, s) => {
+        if (v instanceof Date) v = isNaN(v) ? '' : serialExcel(v);
+        if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+        if (v === '' || v == null) return `<c r="${ref}" s="${s}"/>`;
+        return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      };
+      const formula = (ref, f, valor, s) => `<c r="${ref}" s="${s}"><f>${xmlEsc(f)}</f><v>${valor}</v></c>`;
+
+      // Largura: cabe o maior texto da coluna, entre min e max
+      const larguraDe = (aba, i) => {
+        const c = aba.colunas[i];
+        const maior = Math.max(String(c.titulo).length + 3, ...aba.linhas.map(l => {
+          const v = l[i];
+          return v instanceof Date ? 16 : typeof v === 'number' ? String(Math.round(v)).length + 3 : String(v ?? '').length + 2;
+        }));
+        return Math.min(c.max || 50, Math.max(c.min || 8, maior));
+      };
+
+      const LINHA_CAB = 4; // 1 título, 2 subtítulo, 3 em branco, 4 cabeçalho
       const planilha = (aba) => {
-        const linhas = aba.linhas.map((l, i) => `<row r="${i + 1}">${l.map((v, c) => celula(v, c, i + 1, i === 0 || aba.negrito?.(l))).join('')}</row>`).join('');
-        const cols = aba.larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
-        const filtro = `<autoFilter ref="A1:${coluna(aba.larguras.length - 1)}${aba.linhas.length}"/>`;
-        return `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${linhas}</sheetData>${aba.filtro === false ? '' : filtro}</worksheet>`;
+        const n = aba.colunas.length, ultima = coluna(n - 1);
+        const primeiraDado = LINHA_CAB + 1, ultimaDado = LINHA_CAB + aba.linhas.length;
+        const linhas = [
+          `<row r="1" ht="24" customHeight="1">${celula('A1', aba.titulo || aba.nome, estilo.titulo)}</row>`,
+          `<row r="2">${celula('A2', aba.subtitulo || '', estilo.subtitulo)}</row>`,
+          `<row r="${LINHA_CAB}" ht="30" customHeight="1">${aba.colunas.map((c, i) => celula(coluna(i) + LINHA_CAB, c.titulo, estilo.cabecalho)).join('')}</row>`,
+          ...aba.linhas.map((l, k) => {
+            const r = primeiraDado + k, alt = k % 2 ? '-alt' : '';
+            return `<row r="${r}">${aba.colunas.map((c, i) => celula(coluna(i) + r, l[i], estilo[(c.tipo || 'texto') + alt])).join('')}</row>`;
+          })
+        ];
+        if (aba.total && aba.linhas.length) {
+          const r = ultimaDado + 1, t = aba.total;
+          const faixa = i => `${coluna(i)}${primeiraDado}:${coluna(i)}${ultimaDado}`;
+          linhas.push(`<row r="${r}" ht="20" customHeight="1">${aba.colunas.map((c, i) => {
+            const ref = coluna(i) + r;
+            if (i === 0) return celula(ref, t.rotulo || 'TOTAL', estilo['total-rotulo']);
+            if (t.soma?.includes(i)) return formula(ref, `SUBTOTAL(109,${faixa(i)})`, aba.linhas.reduce((s, l) => s + (Number(l[i]) || 0), 0), estilo['total-numero']);
+            if (t.contar === i) return formula(ref, `SUBTOTAL(103,${faixa(i)})`, aba.linhas.filter(l => l[i] !== '' && l[i] != null).length, estilo['total-registros']);
+            return celula(ref, '', estilo['total-rotulo']);
+          }).join('')}</row>`);
+        }
+        const cols = aba.colunas.map((_, i) => `<col min="${i + 1}" max="${i + 1}" width="${larguraDe(aba, i)}" customWidth="1"/>`).join('');
+        const filtro = aba.linhas.length ? `<autoFilter ref="A${LINHA_CAB}:${ultima}${ultimaDado}"/>` : '';
+        return `${X}<worksheet xmlns="${M}" xmlns:r="${R}">` +
+          `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
+          `<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${LINHA_CAB}" topLeftCell="A${primeiraDado}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${primeiraDado}" sqref="A${primeiraDado}"/></sheetView></sheetViews>` +
+          `<sheetFormatPr defaultRowHeight="18"/>` +
+          `<cols>${cols}</cols><sheetData>${linhas.join('')}</sheetData>${filtro}` +
+          `<mergeCells count="2"><mergeCell ref="A1:${ultima}1"/><mergeCell ref="A2:${ultima}2"/></mergeCells>` +
+          `<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>` +
+          `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>` +
+          `<headerFooter><oddFooter>&amp;L${xmlEsc(aba.nome)}&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter>` +
+          `</worksheet>`;
       };
+
+      // Nomes que o Excel, o LibreOffice e o Google Planilhas usam para o filtro e para repetir o cabeçalho na impressão
+      const nomeAba = a => `'${String(a.nome).replace(/'/g, "''")}'`;
+      const definidos = abas.map((a, i) => {
+        const ultima = coluna(a.colunas.length - 1);
+        return (a.linhas.length ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${xmlEsc(nomeAba(a))}!$A$${LINHA_CAB}:$${ultima}$${LINHA_CAB + a.linhas.length}</definedName>` : '') +
+          `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${xmlEsc(nomeAba(a))}!$${LINHA_CAB}:$${LINHA_CAB}</definedName>`;
+      }).join('');
+
       const arquivos = [
         ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
         ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-        ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+        ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${abas.map((a, i) => `<sheet name="${xmlEsc(a.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${definidos}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
         ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${abas.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-        ['xl/styles.xml', `${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`],
+        ['xl/styles.xml', estilos],
         ...abas.map((a, i) => [`xl/worksheets/sheet${i + 1}.xml`, planilha(a)])
       ];
       return zipar(arquivos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -3711,19 +3822,85 @@
         || texto(a.tipo).localeCompare(texto(b.tipo), 'pt-BR')
         || texto(a.criadoEm).localeCompare(texto(b.criadoEm));
       const ordenados = itens.slice().sort(ordem);
+      const unidades = totalUnidades(itens);
+      const geradoEm = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      const sub = (extra) => `Gerado em ${geradoEm} · ${plural(itens.length, 'registro', 'registros')} · ${plural(unidades, 'unidade', 'unidades')}` + (extra ? ' · ' + extra : '');
+      const data = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d : ''; };
 
       // Aba 1: um registro por linha
-      const registros = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade', 'Responsável', 'Data e hora', 'Fala original'],
-        ...ordenados.map(r => [r.local || '(sem local)', r.tipo, r.categoria, r.item, Number(r.qtd) || 0, r.resp || r.por, dataHoraInventario(r.criadoEm), r.fala])];
+      const registros = {
+        nome: 'Inventário',
+        titulo: 'Inventário — todos os registros',
+        subtitulo: sub('Use as setas do cabeçalho para filtrar; o total acompanha o filtro.'),
+        colunas: [
+          { titulo: 'Sala/Local', tipo: 'texto', min: 14, max: 30 },
+          { titulo: 'Tipo', tipo: 'centro', min: 12, max: 24 },
+          { titulo: 'Categoria', tipo: 'centro', min: 12, max: 26 },
+          { titulo: 'Descrição', tipo: 'longo', min: 24, max: 48 },
+          { titulo: 'Quantidade', tipo: 'numero', min: 12, max: 14 },
+          { titulo: 'Responsável', tipo: 'texto', min: 14, max: 28 },
+          { titulo: 'Data e hora', tipo: 'data', min: 17, max: 18 },
+          { titulo: 'Fala original', tipo: 'longo', min: 20, max: 48 }
+        ],
+        linhas: ordenados.map(r => [r.local || '(sem local)', r.tipo || '', r.categoria || '', r.item, Number(r.qtd) || 0, r.resp || r.por || '', data(r.criadoEm), r.fala || '']),
+        total: { rotulo: 'TOTAL', soma: [4], contar: 3 }
+      };
 
       // Aba 2: total de cada item em cada sala (o mesmo "Resumo por sala" da tela)
-      const resumo = [['Sala/Local', 'Tipo', 'Categoria', 'Descrição', 'Quantidade total', 'Registros'],
-        ...resumoInventario(ordenados).map(g => [g.local, g.tipo, g.categoria, g.item, g.qtd, g.registros])];
+      const grupos = resumoInventario(ordenados);
+      const resumo = {
+        nome: 'Resumo por sala',
+        titulo: 'Resumo por sala — total de cada item',
+        subtitulo: sub('Itens iguais na mesma sala são somados.'),
+        colunas: [
+          { titulo: 'Sala/Local', tipo: 'texto', min: 14, max: 30 },
+          { titulo: 'Tipo', tipo: 'centro', min: 12, max: 24 },
+          { titulo: 'Categoria', tipo: 'centro', min: 12, max: 26 },
+          { titulo: 'Descrição', tipo: 'longo', min: 24, max: 48 },
+          { titulo: 'Quantidade total', tipo: 'numero', min: 12, max: 14 },
+          { titulo: 'Registros', tipo: 'numero', min: 11, max: 12 }
+        ],
+        linhas: grupos.map(g => [g.local, g.tipo, g.categoria, g.item, g.qtd, g.registros]),
+        total: { rotulo: 'TOTAL', soma: [4, 5] }
+      };
 
-      return gerarXlsx([
-        { nome: 'Inventário', larguras: [24, 22, 22, 40, 12, 22, 18, 44], linhas: registros },
-        { nome: 'Resumo por sala', larguras: [24, 22, 22, 40, 16, 12], linhas: resumo }
-      ]);
+      // Aba 3: uma linha por sala, com as unidades separadas por tipo
+      const porSala = new Map();
+      for (const r of ordenados) {
+        const local = r.local || '(sem local)';
+        const s = porSala.get(local) || { local, itens: new Set(), registros: 0, unidades: 0, porTipo: {} };
+        const q = Number(r.qtd) || 0;
+        s.itens.add(Fala.norm([r.tipo, r.categoria, r.item].join('|')));
+        s.registros++;
+        s.unidades += q;
+        s.porTipo[r.tipo || ''] = (s.porTipo[r.tipo || ''] || 0) + q;
+        porSala.set(local, s);
+      }
+      const tiposUsados = TIPOS_INVENTARIO.filter(t => itens.some(r => r.tipo === t));
+      const outros = itens.some(r => !TIPOS_INVENTARIO.includes(r.tipo));
+      const colTipos = [...tiposUsados, ...(outros ? ['Outros'] : [])];
+      const totais = {
+        nome: 'Totais por sala',
+        titulo: 'Totais por sala',
+        subtitulo: sub(),
+        colunas: [
+          { titulo: 'Sala/Local', tipo: 'texto', min: 16, max: 30 },
+          { titulo: 'Itens diferentes', tipo: 'numero', min: 12, max: 14 },
+          { titulo: 'Registros', tipo: 'numero', min: 11, max: 12 },
+          ...colTipos.map(t => ({ titulo: 'Unidades — ' + t, tipo: 'numero', min: 14, max: 22 })),
+          { titulo: 'Total de unidades', tipo: 'numero', min: 13, max: 16 }
+        ],
+        linhas: [...porSala.values()]
+          .sort((a, b) => a.local.localeCompare(b.local, 'pt-BR'))
+          .map(s => [s.local, s.itens.size, s.registros,
+            ...colTipos.map(t => t === 'Outros'
+              ? Object.entries(s.porTipo).filter(([k]) => !TIPOS_INVENTARIO.includes(k)).reduce((x, [, v]) => x + v, 0)
+              : s.porTipo[t] || 0),
+            s.unidades]),
+        total: { rotulo: 'TOTAL', soma: [1, 2, ...colTipos.map((_, i) => 3 + i), 3 + colTipos.length] }
+      };
+
+      return gerarXlsx([registros, resumo, totais]);
     }
 
     async function baixarPlanilhaInventario() {
