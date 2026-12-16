@@ -81,9 +81,16 @@ Mais detalhes:
 
 - **Seu nome:** várias pessoas usam a mesma conta ao mesmo tempo. O campo **Seu nome** fica guardado em cada aparelho e vai para a coluna *Responsável* da planilha.
 - Na lista, cada item tem os botões **editar**, que carrega o item no formulário, e **remover**. O que outros aparelhos salvam aparece sozinho na lista.
-- **Baixar planilha** gera um `.xlsx` com todos os itens de todos os aparelhos, em duas abas:
+- **Tabela completa** (ou **Tela cheia**, acima da lista) abre o inventário na tela inteira:
+  - filtros por sala, tipo, categoria e responsável, além da busca;
+  - colunas ordenáveis e escolhidas no botão **Colunas** (a *Fala original* e a *Conta que lançou* vêm escondidas);
+  - totais do filtro, paginação de 100 a 1000 linhas e edição na própria linha (lápis ou clique duplo; Enter salva, Esc cancela);
+  - modo **Resumo por sala**: um clique num item mostra os registros dele;
+  - com filtro ativo, o botão baixa só os itens filtrados.
+- **Baixar planilha** gera um `.xlsx` com todos os itens de todos os aparelhos, em três abas:
   - *Inventário*: um registro por linha, com sala, tipo, categoria, descrição, quantidade, responsável, data e a fala original.
   - *Resumo por sala*: o total de cada item em cada sala.
+  - *Totais por sala*: uma linha por sala, com as unidades separadas por tipo.
 - A voz usa o reconhecimento do navegador (Chrome no Android e no computador). Ela só funciona com a página aberta por um link **https**, como o GitHub Pages, e fora de iframe. Sem voz, dá para digitar a descrição.
 
 ### Conta temporária

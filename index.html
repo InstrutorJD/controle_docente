@@ -42,6 +42,8 @@
     /* Conta só de inventário: sem Escala e sem os alertas dela */
     body.sem-escala [data-tela="escala"], body.sem-escala #secao-alertas, body.sem-escala #tela-escala { display: none !important; }
     .inv-tipo:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+    /* Tabela completa: filtro em uso fica destacado */
+    .tg-ativo { box-shadow: inset 0 0 0 2px #0f172a; font-weight: 600; }
 
     /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
     .item-menu { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569; text-align: left; transition: background-color .15s, color .15s; }
@@ -186,6 +188,9 @@
         <p class="text-xs text-slate-500">Toque em Falar, descreva o item, confira e salve.</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <button onclick="abrirTabelaInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm">
+          <span data-icone="expandir" data-classe="w-4 h-4"></span> Tabela completa
+        </button>
         <button onclick="abrirImportarInventario()" class="flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm">
           <span data-icone="importar" data-classe="w-4 h-4"></span> Vários itens / CSV
         </button>
@@ -302,6 +307,9 @@
             <button type="button" data-visao="tabela" onclick="mudarVisaoInventario(this.dataset.visao)" class="inv-visao text-xs font-semibold px-3 py-1.5 rounded-md">Tabela</button>
             <button type="button" data-visao="resumo" onclick="mudarVisaoInventario(this.dataset.visao)" class="inv-visao text-xs font-semibold px-3 py-1.5 rounded-md">Resumo por sala</button>
           </div>
+          <button type="button" onclick="abrirTabelaInventario()" class="ml-auto inline-flex items-center gap-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+            <span data-icone="expandir" data-classe="w-3.5 h-3.5"></span> Tela cheia
+          </button>
         </div>
         <div class="flex flex-col sm:flex-row gap-2">
           <select id="inv-filtro-sala" onchange="desenharInventario()" aria-label="Filtrar por sala" class="sm:w-56 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
@@ -728,6 +736,50 @@
     </div>
   </div>
 
+  <!-- MODAL: TABELA COMPLETA DO INVENTÁRIO (tela cheia) -->
+  <div id="modal-inv-tabela" role="dialog" aria-modal="true" aria-labelledby="tg-titulo" class="fixed inset-0 z-50 hidden bg-white flex flex-col">
+    <div class="shrink-0 border-b border-slate-200 px-3 sm:px-5 py-3 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-0 flex-1 order-1">
+          <h2 id="tg-titulo" class="text-base font-bold text-slate-900">Inventário completo</h2>
+          <p class="hidden sm:block text-[11px] text-slate-500">Clique no título da coluna para ordenar. Clique duas vezes numa linha (ou no lápis) para editar ali mesmo.</p>
+        </div>
+        <div class="order-3 sm:order-2 w-full sm:w-auto flex flex-wrap items-center gap-2">
+          <div class="inline-flex p-0.5 bg-slate-100 rounded-lg" role="group" aria-label="Forma de ver a tabela">
+            <button type="button" data-modo="registros" onclick="modoTg(this.dataset.modo)" class="tg-modo text-xs font-semibold px-3 py-1.5 rounded-md">Registros</button>
+            <button type="button" data-modo="resumo" onclick="modoTg(this.dataset.modo)" class="tg-modo text-xs font-semibold px-3 py-1.5 rounded-md">Resumo por sala</button>
+          </div>
+          <details id="tg-colunas-menu" class="relative">
+            <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center gap-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">
+              <span data-icone="colunas" data-classe="w-4 h-4"></span> Colunas
+            </summary>
+            <div id="tg-colunas" class="absolute right-0 mt-1 z-30 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-2 space-y-0.5"></div>
+          </details>
+          <button id="tg-baixar" onclick="baixarTabelaInventario()" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40">
+            <span data-icone="baixar" data-classe="w-4 h-4"></span> <span id="tg-baixar-texto">Baixar planilha</span>
+          </button>
+        </div>
+        <button onclick="fecharTabelaInventario()" class="order-2 sm:order-3 botao-icone w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100" aria-label="Fechar tabela" title="Fechar (Esc)">
+          <span data-icone="fechar" data-classe="w-5 h-5"></span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_repeat(4,minmax(0,11rem))_auto] gap-2">
+        <input id="tg-busca" type="search" oninput="buscaTg()" placeholder="Buscar descrição, sala, nome, fala..." aria-label="Buscar na tabela" class="col-span-2 lg:col-span-1 min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        <select id="tg-sala" onchange="filtroTgMudou()" aria-label="Filtrar por sala" class="min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <select id="tg-tipo" onchange="filtroTgMudou()" aria-label="Filtrar por tipo" class="min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <select id="tg-categoria" onchange="filtroTgMudou()" aria-label="Filtrar por categoria" class="min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <select id="tg-resp" onchange="filtroTgMudou()" aria-label="Filtrar por responsável" class="min-w-0 bg-slate-50 border-0 rounded-lg p-2 text-xs outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <button id="tg-limpar" onclick="limparFiltrosTg()" class="hidden col-span-2 lg:col-span-1 text-xs font-semibold text-slate-700 border border-slate-200 hover:bg-slate-100 px-3 py-2 rounded-lg">Limpar filtros</button>
+      </div>
+
+      <div id="tg-stats" class="flex gap-2 overflow-x-auto pb-0.5"></div>
+    </div>
+
+    <div id="tg-corpo" class="flex-1 overflow-auto"></div>
+    <div id="tg-rodape" class="shrink-0 border-t border-slate-200 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 empty:hidden"></div>
+  </div>
+
   <!-- MODAL: CADASTRO DE SALAS / CATEGORIAS DO INVENTÁRIO -->
   <div id="modal-inv-cadastro" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -785,6 +837,8 @@
       microfone: '<rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
       salvar: '<path d="M20 6 9 17l-5-5"/>',
       importar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+      expandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+      colunas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M15 3v18"/>',
       anterior: '<path d="m15 18-6-6 6-6"/>',
       proximo: '<path d="m9 18 6-6-6-6"/>'
     };
@@ -1502,6 +1556,7 @@
         inv.categorias = [];
         inv.carregado = false;
         fecharModal('modal-inv-cadastro');
+        fecharTabelaInventario();
         limparFormInventario();
         if (telaAtual === 'inventario') mostrarTela('escala');
       }
@@ -3311,6 +3366,7 @@
         desenharInventario();
       } catch (e) {
         msgInventario('Não foi possível remover: ' + e.message, true);
+        if (tgAberta()) avisar('Não foi possível remover: ' + e.message);
       }
     }
 
@@ -3723,14 +3779,18 @@
         ['Papel A4 (resma)', '5', inv.salas[0]?.nome || 'Laboratório 3', 'Consumo', '', '']
       ];
       const csv = '﻿' + linhas.map(l => l.map(c => /[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(';')).join('\r\n');
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      baixarArquivo(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'modelo_inventario.csv');
+    }
+
+    function baixarArquivo(blob, nome) {
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'modelo_inventario.csv';
+      a.download = nome;
       document.body.append(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
     /* ---------------- LISTA ---------------- */
@@ -3879,6 +3939,8 @@
     }
 
     function desenharInventario() {
+      // a tabela em tela cheia acompanha (menos no meio de uma edição na linha)
+      if (tgAberta() && !inv.tg.editando) desenharTabelaGrande();
       const lista = document.getElementById('inv-lista');
       const busca = Fala.norm(document.getElementById('inv-busca').value.trim());
       preencherFiltroSalaInventario();
@@ -3934,6 +3996,452 @@
       const d = new Date(iso);
       return isNaN(d) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     }
+
+    /* ---------------- TABELA COMPLETA (tela cheia) ----------------
+       Ocupa a tela toda: filtros por sala, tipo, categoria e responsável, busca, colunas
+       ordenáveis e escolhidas pela pessoa, paginação, edição na própria linha e resumo por sala.
+       "Baixar" sai com o que está filtrado. Colunas, modo e tamanho da página ficam no aparelho. */
+
+    const CHAVE_TG = 'escala-docente:inventario-tabela';
+    const COLUNAS_TG = [
+      { k: 'criadoEm', t: 'Data e hora' },
+      { k: 'local', t: 'Sala/Local' },
+      { k: 'tipo', t: 'Tipo' },
+      { k: 'categoria', t: 'Categoria' },
+      { k: 'item', t: 'Descrição', fixa: true },
+      { k: 'qtd', t: 'Qtd', fixa: true, num: true },
+      { k: 'resp', t: 'Responsável' },
+      { k: 'fala', t: 'Fala original' },
+      { k: 'por', t: 'Conta que lançou' }
+    ];
+    const TAMANHOS_PAGINA_TG = [100, 250, 500, 1000];
+    const VAZIO_TG = '__vazio__'; // valor do filtro para "(sem categoria)", "(sem local)"...
+
+    inv.tg = (() => {
+      let p = {};
+      try { p = JSON.parse(localStorage.getItem(CHAVE_TG)) || {}; } catch (e) { /* sem armazenamento */ }
+      const ocultaveis = COLUNAS_TG.filter(c => !c.fixa).map(c => c.k);
+      return {
+        modo: p.modo === 'resumo' ? 'resumo' : 'registros',
+        ocultas: new Set((Array.isArray(p.ocultas) ? p.ocultas : ['fala', 'por']).filter(k => ocultaveis.includes(k))),
+        porPagina: TAMANHOS_PAGINA_TG.includes(p.porPagina) ? p.porPagina : 100,
+        ordem: { coluna: 'criadoEm', asc: false },
+        pagina: 0,
+        editando: null // id do item aberto para edição na linha
+      };
+    })();
+
+    function guardarPrefsTg() {
+      try { localStorage.setItem(CHAVE_TG, JSON.stringify({ modo: inv.tg.modo, ocultas: [...inv.tg.ocultas], porPagina: inv.tg.porPagina })); }
+      catch (e) { /* sem armazenamento */ }
+    }
+
+    const tgEl = (id) => document.getElementById('tg-' + id);
+    function tgAberta() { return !document.getElementById('modal-inv-tabela').classList.contains('hidden'); }
+
+    // Valor mostrado/ordenado de cada coluna
+    function valorTg(r, k) {
+      if (k === 'qtd') return Number(r.qtd) || 0;
+      if (k === 'local') return r.local || '(sem local)';
+      if (k === 'resp') return r.resp || r.por || '';
+      return String(r[k] || '');
+    }
+
+    // Valor usado nos filtros (vazio vira VAZIO_TG, para dar para filtrar "sem categoria")
+    function chaveFiltroTg(r, k) {
+      return (k === 'resp' ? (r.resp || r.por) : r[k]) || VAZIO_TG;
+    }
+
+    function filtrosTg() {
+      return {
+        busca: Fala.norm(tgEl('busca').value.trim()),
+        local: tgEl('sala').value, tipo: tgEl('tipo').value,
+        categoria: tgEl('categoria').value, resp: tgEl('resp').value
+      };
+    }
+
+    function itensFiltradosTg() {
+      const f = filtrosTg();
+      return inv.itens.filter(r =>
+        ['local', 'tipo', 'categoria', 'resp'].every(k => !f[k] || chaveFiltroTg(r, k) === f[k]) &&
+        (!f.busca || Fala.norm([r.item, r.local, r.tipo, r.categoria, r.resp, r.por, r.fala].join(' ')).includes(f.busca)));
+    }
+
+    // Opções de cada filtro = valores que existem nos itens (e as salas cadastradas); a escolha atual é mantida
+    function preencherFiltrosTg() {
+      const defs = [
+        ['sala', 'local', 'Todas as salas', '(sem local)'],
+        ['tipo', 'tipo', 'Todos os tipos', '(sem tipo)'],
+        ['categoria', 'categoria', 'Todas as categorias', '(sem categoria)'],
+        ['resp', 'resp', 'Todos os responsáveis', '(sem nome)']
+      ];
+      for (const [id, k, todos, vazio] of defs) {
+        const sel = tgEl(id), atual = sel.value;
+        const valores = new Set(inv.itens.map(r => chaveFiltroTg(r, k)));
+        if (k === 'local') inv.salas.forEach(s => valores.add(s.nome));
+        const lista = [...valores].sort((a, b) => a === VAZIO_TG ? 1 : b === VAZIO_TG ? -1 : a.localeCompare(b, 'pt-BR'));
+        sel.innerHTML = `<option value="">${todos}</option>` +
+          lista.map(v => `<option value="${esc(v)}">${esc(v === VAZIO_TG ? vazio : v)}</option>`).join('');
+        sel.value = lista.includes(atual) ? atual : '';
+        sel.classList.toggle('tg-ativo', !!sel.value);
+      }
+    }
+
+    function abrirTabelaInventario() {
+      if (!inv.carregado) return avisar('O inventário ainda está carregando. Tente de novo em instantes.');
+      pararMicrofone();
+      // começa com o mesmo filtro da lista da tela
+      tgEl('busca').value = document.getElementById('inv-busca').value;
+      ['tipo', 'categoria', 'resp'].forEach(id => { tgEl(id).value = ''; });
+      preencherFiltrosTg();
+      const salaPainel = document.getElementById('inv-filtro-sala').value;
+      tgEl('sala').value = salaPainel === '(sem local)' ? VAZIO_TG : salaPainel;
+      inv.tg.pagina = 0;
+      inv.tg.editando = null;
+      document.getElementById('modal-inv-tabela').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      desenharTabelaGrande();
+      // no celular, abrir o teclado logo de cara atrapalha
+      if (window.innerWidth >= 640) tgEl('busca').focus();
+    }
+
+    function fecharTabelaInventario() {
+      inv.tg.editando = null;
+      tgEl('colunas-menu').removeAttribute('open');
+      document.getElementById('modal-inv-tabela').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function filtroTgMudou() { inv.tg.pagina = 0; inv.tg.editando = null; desenharTabelaGrande(); }
+    let esperaBuscaTg = null;
+    function buscaTg() { clearTimeout(esperaBuscaTg); esperaBuscaTg = setTimeout(filtroTgMudou, 150); }
+    function limparFiltrosTg() {
+      ['busca', 'sala', 'tipo', 'categoria', 'resp'].forEach(id => { tgEl(id).value = ''; });
+      filtroTgMudou();
+    }
+
+    function modoTg(modo) {
+      inv.tg.modo = modo === 'resumo' ? 'resumo' : 'registros';
+      inv.tg.editando = null;
+      inv.tg.pagina = 0;
+      guardarPrefsTg();
+      desenharTabelaGrande();
+    }
+
+    function ordenarTg(coluna) {
+      const o = inv.tg.ordem;
+      inv.tg.ordem = o.coluna === coluna
+        ? { coluna, asc: !o.asc }
+        : { coluna, asc: coluna !== 'criadoEm' && coluna !== 'qtd' }; // data e quantidade começam do maior
+      inv.tg.pagina = 0;
+      desenharTabelaGrande();
+    }
+
+    function paginaTg(delta) {
+      inv.tg.pagina += delta;
+      inv.tg.editando = null;
+      desenharTabelaGrande();
+      tgEl('corpo').scrollTop = 0;
+    }
+
+    function porPaginaTg(valor) {
+      inv.tg.porPagina = TAMANHOS_PAGINA_TG.includes(Number(valor)) ? Number(valor) : 100;
+      inv.tg.pagina = 0;
+      guardarPrefsTg();
+      desenharTabelaGrande();
+    }
+
+    function colunaTg(k, visivel) {
+      if (visivel) inv.tg.ocultas.delete(k); else inv.tg.ocultas.add(k);
+      guardarPrefsTg();
+      desenharTabelaGrande();
+    }
+
+    // Abre os registros de uma linha do resumo (mesma sala e descrição)
+    function verRegistrosTg(local, item) {
+      tgEl('sala').value = local === '(sem local)' ? VAZIO_TG : local;
+      tgEl('busca').value = item;
+      modoTg('registros');
+    }
+
+    function desenharTabelaGrande() {
+      if (!tgAberta()) return;
+      preencherFiltrosTg();
+      const f = filtrosTg();
+      const filtrando = Object.values(f).some(Boolean);
+      const filtrados = itensFiltradosTg();
+      const registros = inv.tg.modo === 'registros';
+
+      tgEl('limpar').classList.toggle('hidden', !filtrando);
+      document.querySelectorAll('.tg-modo').forEach(b => {
+        const ativo = b.dataset.modo === inv.tg.modo;
+        b.setAttribute('aria-pressed', ativo);
+        b.classList.toggle('bg-white', ativo);
+        b.classList.toggle('shadow-sm', ativo);
+        b.classList.toggle('text-slate-900', ativo);
+        b.classList.toggle('text-slate-500', !ativo);
+      });
+      tgEl('colunas-menu').classList.toggle('hidden', !registros);
+      tgEl('colunas').innerHTML = COLUNAS_TG.map(c => `
+        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs ${c.fixa ? 'text-slate-400' : 'text-slate-700 hover:bg-slate-50 cursor-pointer'}">
+          <input type="checkbox" class="w-4 h-4 accent-slate-900" ${inv.tg.ocultas.has(c.k) ? '' : 'checked'} ${c.fixa ? 'disabled' : ''} onchange="colunaTg('${c.k}', this.checked)"> ${c.t}
+        </label>`).join('');
+      tgEl('baixar-texto').textContent = filtrando ? `Baixar filtrados (${filtrados.length})` : 'Baixar planilha';
+      tgEl('baixar').disabled = !filtrados.length;
+
+      // Números do que está filtrado
+      const fmt = (n) => n.toLocaleString('pt-BR');
+      const cartao = (rotulo, valor, extra = '') => `
+        <div class="shrink-0 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+          <p class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold whitespace-nowrap">${rotulo}</p>
+          <p class="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">${valor}${extra ? `<span class="text-xs font-normal text-slate-400"> ${extra}</span>` : ''}</p>
+        </div>`;
+      const unidadesDoTipo = (t) => totalUnidades(filtrados.filter(r => r.tipo === t));
+      tgEl('stats').innerHTML =
+        cartao('Registros', fmt(filtrados.length), filtrando ? `de ${fmt(inv.itens.length)}` : '') +
+        cartao('Unidades', fmt(totalUnidades(filtrados))) +
+        cartao('Salas', fmt(new Set(filtrados.map(r => r.local || '')).size)) +
+        cartao('Itens diferentes', fmt(new Set(filtrados.map(r => Fala.norm([r.tipo, r.categoria, r.item].join('|')))).size)) +
+        cartao('Equip./Ferram. (un.)', fmt(unidadesDoTipo('Equipamento/Ferramenta'))) +
+        cartao('Consumo (un.)', fmt(unidadesDoTipo('Consumo')));
+
+      tgEl('rodape').innerHTML = '';
+      tgEl('corpo').innerHTML = !filtrados.length
+        ? `<p class="py-16 text-center text-sm text-slate-400">${inv.itens.length ? 'Nada encontrado com esses filtros.' : 'Nenhum item cadastrado ainda.'}</p>`
+        : registros ? htmlRegistrosTg(filtrados) : htmlResumoTg(filtrados);
+    }
+
+    function botaoAcaoTg(acao, id, rotulo, iconeNome, cor) {
+      return `<button onclick="${acao}('${esc(id)}')" class="botao-icone w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 ${cor}" aria-label="${esc(rotulo)}" title="${esc(rotulo)}">${icone(iconeNome, 'w-4 h-4')}</button>`;
+    }
+
+    function linhaTg(r, cols, k) {
+      const fundo = k % 2 ? 'bg-slate-50' : 'bg-white';
+      const celula = (c) => {
+        switch (c.k) {
+          case 'criadoEm': return `<td class="px-3 py-2 whitespace-nowrap text-slate-500 tabular-nums">${esc(dataHoraInventario(r.criadoEm))}</td>`;
+          case 'item': return `<td class="px-3 py-2 min-w-[14rem] font-medium text-slate-900">${esc(r.item)}</td>`;
+          case 'qtd': return `<td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums">${esc(r.qtd)}</td>`;
+          case 'fala': return `<td class="px-3 py-2 min-w-[14rem] text-slate-500 italic">${esc(r.fala)}</td>`;
+          case 'tipo': return `<td class="px-3 py-2 whitespace-nowrap">${r.tipo
+            ? `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded ${r.tipo === 'Consumo' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${esc(r.tipo)}</span>`
+            : ''}</td>`;
+          default: return `<td class="px-3 py-2 whitespace-nowrap">${esc(valorTg(r, c.k))}</td>`;
+        }
+      };
+      return `
+        <tr class="${fundo} border-t border-slate-100 hover:bg-amber-50/60 align-top" ondblclick="editarLinhaTg('${esc(r.id)}')">
+          ${cols.map(celula).join('')}
+          <td class="px-1 py-1 sticky right-0 ${fundo} shadow-[-1px_0_0_#f1f5f9]"><div class="flex justify-end">
+            ${botaoAcaoTg('editarLinhaTg', r.id, 'Editar ' + r.item, 'editar', 'hover:text-slate-900 hover:bg-slate-100')}
+            ${botaoAcaoTg('excluirItemInventario', r.id, 'Remover ' + r.item, 'excluir', 'hover:text-rose-600 hover:bg-rose-50')}
+          </div></td>
+        </tr>`;
+    }
+
+    // <option>s de um select; um valor que não está mais na lista continua visível
+    function opcoesTg(lista, valor, vazio) {
+      if (valor && !lista.includes(valor)) lista = [valor, ...lista];
+      return (vazio !== null ? `<option value="">${esc(vazio)}</option>` : '') +
+        lista.map(n => `<option value="${esc(n)}"${n === valor ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    }
+
+    function opcoesCategoriaTg(tipo, valor) {
+      return opcoesTg(inv.categorias.filter(c => c.tipo === tipo).map(c => c.nome), valor, 'Sem categoria');
+    }
+
+    // Linha aberta para edição: cada coluna visível vira um campo
+    function linhaEdicaoTg(r, cols) {
+      const base = 'w-full bg-white border border-slate-300 rounded-md px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-slate-900';
+      const celula = (c) => {
+        switch (c.k) {
+          case 'local': return `<td class="px-2 py-1.5"><select data-campo="local" aria-label="Sala/Local" class="${base} min-w-[9rem]">${opcoesTg(inv.salas.map(s => s.nome), r.local, '(sem local)')}</select></td>`;
+          case 'tipo': return `<td class="px-2 py-1.5"><select data-campo="tipo" aria-label="Tipo" onchange="tipoLinhaTgMudou(this)" class="${base} min-w-[10rem]">${opcoesTg([...TIPOS_INVENTARIO], r.tipo, r.tipo ? null : '—')}</select></td>`;
+          case 'categoria': return `<td class="px-2 py-1.5"><select data-campo="categoria" aria-label="Categoria" class="${base} min-w-[9rem]">${opcoesCategoriaTg(r.tipo, r.categoria)}</select></td>`;
+          case 'item': return `<td class="px-2 py-1.5"><input data-campo="item" aria-label="Descrição" value="${esc(r.item)}" class="${base} min-w-[14rem]"></td>`;
+          case 'qtd': return `<td class="px-2 py-1.5"><input data-campo="qtd" aria-label="Quantidade" type="number" min="1" inputmode="numeric" value="${esc(r.qtd)}" class="${base} w-20 text-right font-bold"></td>`;
+          case 'resp': return `<td class="px-2 py-1.5"><input data-campo="resp" aria-label="Responsável" value="${esc(r.resp)}" class="${base} min-w-[8rem]"></td>`;
+          case 'criadoEm': return `<td class="px-3 py-2 whitespace-nowrap text-slate-500 tabular-nums">${esc(dataHoraInventario(r.criadoEm))}</td>`;
+          default: return `<td class="px-3 py-2 text-slate-500">${esc(valorTg(r, c.k))}</td>`;
+        }
+      };
+      return `
+        <tr data-edicao="${esc(r.id)}" class="bg-amber-50 border-t border-amber-200 align-top" onkeydown="teclaLinhaTg(event)">
+          ${cols.map(celula).join('')}
+          <td class="px-2 py-1.5 sticky right-0 bg-amber-50"><div class="flex justify-end gap-1">
+            <button onclick="salvarLinhaTg()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-md disabled:opacity-50">Salvar</button>
+            <button onclick="cancelarLinhaTg()" class="border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold px-3 py-1.5 rounded-md">Cancelar</button>
+          </div></td>
+        </tr>`;
+    }
+
+    function htmlRegistrosTg(filtrados) {
+      const { coluna, asc } = inv.tg.ordem;
+      const ordenados = filtrados.slice().sort((a, b) => {
+        const va = valorTg(a, coluna), vb = valorTg(b, coluna);
+        const c = typeof va === 'number' ? va - vb : va.localeCompare(vb, 'pt-BR');
+        return (asc ? c : -c) || (Number(b.id) - Number(a.id));
+      });
+      const pp = inv.tg.porPagina;
+      const paginas = Math.max(1, Math.ceil(ordenados.length / pp));
+      inv.tg.pagina = Math.min(Math.max(0, inv.tg.pagina), paginas - 1);
+      const ini = inv.tg.pagina * pp;
+      const pagina = ordenados.slice(ini, ini + pp);
+      const cols = COLUNAS_TG.filter(c => !inv.tg.ocultas.has(c.k));
+      const qtdIdx = cols.findIndex(c => c.k === 'qtd');
+
+      const cab = cols.map(c => {
+        const ativa = c.k === coluna;
+        return `<th scope="col" aria-sort="${ativa ? (asc ? 'ascending' : 'descending') : 'none'}" class="px-3 py-2.5 font-semibold whitespace-nowrap ${c.num ? 'text-right' : 'text-left'}">
+          <button onclick="ordenarTg('${c.k}')" class="inline-flex items-center gap-1 hover:text-white ${ativa ? 'text-white' : 'text-slate-300'}">${c.t}<span class="text-[10px] ${ativa ? '' : 'opacity-0'}">${ativa && asc ? '▲' : '▼'}</span></button></th>`;
+      }).join('');
+      const linhas = pagina.map((r, k) => inv.tg.editando === r.id ? linhaEdicaoTg(r, cols) : linhaTg(r, cols, k)).join('');
+
+      // Paginação no rodapé
+      const opcoesPagina = TAMANHOS_PAGINA_TG.map(n => `<option value="${n}"${n === pp ? ' selected' : ''}>${n}</option>`).join('');
+      const botaoPagina = (delta, texto, desativado) => `<button onclick="paginaTg(${delta})" ${desativado ? 'disabled' : ''} class="border border-slate-200 hover:bg-slate-100 font-semibold px-3 py-1.5 rounded-lg disabled:opacity-40 disabled:hover:bg-transparent">${texto}</button>`;
+      tgEl('rodape').innerHTML = `
+        <span class="tabular-nums">Mostrando <b>${(ini + 1).toLocaleString('pt-BR')}–${(ini + pagina.length).toLocaleString('pt-BR')}</b> de <b>${ordenados.length.toLocaleString('pt-BR')}</b></span>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1.5">Por página
+            <select onchange="porPaginaTg(this.value)" class="bg-slate-50 border-0 rounded-lg px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-slate-900">${opcoesPagina}</select>
+          </label>
+          ${paginas > 1 ? `
+            ${botaoPagina(-1, '‹ Anterior', inv.tg.pagina === 0)}
+            <span class="tabular-nums">${inv.tg.pagina + 1} / ${paginas}</span>
+            ${botaoPagina(1, 'Próxima ›', inv.tg.pagina >= paginas - 1)}` : ''}
+        </div>`;
+
+      return `
+        <table class="min-w-full text-sm text-slate-700">
+          <thead class="sticky top-0 z-10 bg-slate-800"><tr>${cab}<th class="px-2 py-2.5 sticky right-0 bg-slate-800"><span class="sr-only">Ações</span></th></tr></thead>
+          <tbody>${linhas}</tbody>
+          <tfoot class="sticky bottom-0 z-10 bg-slate-100 font-semibold text-slate-900"><tr class="border-t-2 border-slate-300">
+            <td colspan="${qtdIdx}" class="px-3 py-2">Total do filtro <span class="font-normal text-slate-500">· ${plural(filtrados.length, 'registro', 'registros')}</span></td>
+            <td class="px-3 py-2 text-right tabular-nums">${totalUnidades(filtrados).toLocaleString('pt-BR')}</td>
+            <td colspan="${cols.length - qtdIdx}"></td>
+          </tr></tfoot>
+        </table>`;
+    }
+
+    function htmlResumoTg(filtrados) {
+      const grupos = resumoInventario(filtrados);
+      const porSala = new Map();
+      for (const g of grupos) (porSala.get(g.local) || porSala.set(g.local, []).get(g.local)).push(g);
+      const corpo = [...porSala].map(([local, gs]) => {
+        const unidades = gs.reduce((s, g) => s + g.qtd, 0);
+        const registros = gs.reduce((s, g) => s + g.registros, 0);
+        return `
+          <tbody>
+            <tr class="bg-slate-100 border-t-2 border-slate-200">
+              <th colspan="3" scope="rowgroup" class="px-3 py-2 text-left text-slate-900">${esc(local)} <span class="font-normal text-slate-500">· ${plural(gs.length, 'item', 'itens')}</span></th>
+              <th class="px-3 py-2 text-right tabular-nums text-slate-900">${unidades.toLocaleString('pt-BR')}</th>
+              <th class="px-3 py-2 text-right tabular-nums font-normal text-slate-500">${registros}</th>
+            </tr>
+            ${gs.map(g => `
+              <tr class="border-t border-slate-100 hover:bg-amber-50/60 cursor-pointer" data-local="${esc(g.local)}" data-item="${esc(g.item)}" onclick="verRegistrosTg(this.dataset.local, this.dataset.item)" title="Ver os registros deste item">
+                <td class="px-3 py-2 pl-6 min-w-[14rem] font-medium text-slate-900">${esc(g.item)}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${esc(g.tipo)}</td>
+                <td class="px-3 py-2 whitespace-nowrap">${esc(g.categoria)}</td>
+                <td class="px-3 py-2 text-right font-bold text-slate-900 tabular-nums">${g.qtd.toLocaleString('pt-BR')}</td>
+                <td class="px-3 py-2 text-right text-slate-500 tabular-nums">${g.registros}</td>
+              </tr>`).join('')}
+          </tbody>`;
+      }).join('');
+      return `
+        <table class="min-w-full text-sm text-slate-700">
+          <thead class="sticky top-0 z-10 bg-slate-800 text-slate-200"><tr>
+            <th scope="col" class="px-3 py-2.5 text-left font-semibold">Sala/Local · Descrição</th>
+            <th scope="col" class="px-3 py-2.5 text-left font-semibold">Tipo</th>
+            <th scope="col" class="px-3 py-2.5 text-left font-semibold">Categoria</th>
+            <th scope="col" class="px-3 py-2.5 text-right font-semibold">Qtd total</th>
+            <th scope="col" class="px-3 py-2.5 text-right font-semibold">Registros</th>
+          </tr></thead>
+          ${corpo}
+          <tfoot class="sticky bottom-0 z-10 bg-slate-100 font-semibold text-slate-900"><tr class="border-t-2 border-slate-300">
+            <td colspan="3" class="px-3 py-2">Total <span class="font-normal text-slate-500">· ${plural(porSala.size, 'sala', 'salas')}, ${plural(grupos.length, 'item', 'itens')}</span></td>
+            <td class="px-3 py-2 text-right tabular-nums">${totalUnidades(filtrados).toLocaleString('pt-BR')}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${filtrados.length}</td>
+          </tr></tfoot>
+        </table>`;
+    }
+
+    /* Edição na linha */
+
+    function editarLinhaTg(id) {
+      inv.tg.editando = id;
+      desenharTabelaGrande();
+      document.querySelector('#tg-corpo tr[data-edicao] [data-campo="item"]')?.focus();
+    }
+
+    function cancelarLinhaTg() {
+      inv.tg.editando = null;
+      desenharTabelaGrande();
+    }
+
+    function tipoLinhaTgMudou(select) {
+      const categoria = select.closest('tr').querySelector('[data-campo="categoria"]');
+      if (categoria) categoria.innerHTML = opcoesCategoriaTg(select.value, '');
+    }
+
+    function teclaLinhaTg(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); cancelarLinhaTg(); }
+      else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); salvarLinhaTg(); }
+    }
+
+    async function salvarLinhaTg() {
+      const id = inv.tg.editando;
+      const r = inv.itens.find(x => x.id === id);
+      const tr = document.querySelector('#tg-corpo tr[data-edicao]');
+      if (!r || !tr) return cancelarLinhaTg();
+      const dados = {};
+      tr.querySelectorAll('[data-campo]').forEach(el => { dados[el.dataset.campo] = el.value; });
+      if ('item' in dados) {
+        dados.item = Fala.cap(Fala.limpa(dados.item));
+        if (!dados.item) return avisar('A descrição não pode ficar vazia.');
+      }
+      if ('qtd' in dados) {
+        const q = parseInt(dados.qtd, 10);
+        if (!(q >= 1)) return avisar('A quantidade precisa ser 1 ou mais.');
+        dados.qtd = q;
+      }
+      if ('resp' in dados) dados.resp = Fala.limpa(dados.resp);
+      // trocou o tipo com a coluna Categoria escondida: a categoria antiga era do outro tipo
+      if ('tipo' in dados && !('categoria' in dados) && dados.tipo !== r.tipo) dados.categoria = '';
+      const campos = tr.querySelectorAll('button, input, select');
+      campos.forEach(el => { el.disabled = true; });
+      try {
+        await Repo.atualizarInventario(id, dados);
+        Object.assign(r, dados);
+        inv.tg.editando = null;
+        desenharInventario(); // redesenha a lista da tela e esta tabela
+      } catch (e) {
+        campos.forEach(el => { el.disabled = false; });
+        avisar('Não foi possível salvar: ' + e.message);
+      }
+    }
+
+    // Com filtro, a planilha sai só com o que está filtrado; sem filtro, com tudo (atualizado do banco)
+    async function baixarTabelaInventario() {
+      if (!Object.values(filtrosTg()).some(Boolean)) return baixarPlanilhaInventario();
+      const itens = itensFiltradosTg();
+      if (itens.length) baixarArquivo(planilhaInventario(itens), `inventario_filtrado_${hojeLocalISO()}.xlsx`);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !tgAberta()) return;
+      if (!document.getElementById('dialogo').classList.contains('hidden')) return; // o diálogo fecha primeiro
+      if (inv.tg.editando) return cancelarLinhaTg();
+      const menu = tgEl('colunas-menu');
+      if (menu.open) return menu.removeAttribute('open');
+      fecharTabelaInventario();
+    });
+
+    // Menu "Colunas" fecha ao clicar fora dele
+    document.addEventListener('click', (e) => {
+      const menu = tgEl('colunas-menu');
+      if (menu.open && !menu.contains(e.target)) menu.removeAttribute('open');
+    });
 
     /* ---------------- TEXTO FALADO ----------------
        Só a quantidade é tirada da fala: "dez cadeiras azuis" → 10 e "Cadeiras azuis";
@@ -4325,14 +4833,7 @@
         try { await carregarInventario(); desenharInventario(); }
         catch (e) { msgInventario('Sem conexão para atualizar; a planilha sai com o que está na tela.', true); }
         if (!inv.itens.length) return msgInventario('Não há itens para baixar.');
-        const url = URL.createObjectURL(planilhaInventario(inv.itens));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `inventario_${hojeLocalISO()}.xlsx`;
-        document.body.append(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        baixarArquivo(planilhaInventario(inv.itens), `inventario_${hojeLocalISO()}.xlsx`);
       } finally {
         botao.disabled = !inv.itens.length;
       }
