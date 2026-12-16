@@ -359,6 +359,9 @@ $$;
 --                 acesso total à aba Inventário; na Escala só consulta.
 --                 Depois do último dia (expira_em), o login é recusado e o banco
 --                 deixa de aceitar a conta. Os itens lançados continuam salvos.
+--   so_inventario — marcação opcional (app_metadata.so_inventario = true) numa conta
+--                 'inventario': o site esconde a Escala e ela usa só a aba Inventário.
+--                 Ver supabase/usuarios_admin.sql (conta admin@example.com).
 --
 -- Troque as senhas abaixo antes de rodar. Quem já existe não tem a senha
 -- trocada; só recebe de novo o papel, o nome e o prazo.

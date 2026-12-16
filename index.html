@@ -39,6 +39,8 @@
     /* .so-logado aparece para qualquer conta logada (administradora ou equipe do inventário) */
     body:not(.logado) .so-logado { display: none !important; }
     body.logado .so-visitante { display: none !important; }
+    /* Conta só de inventário: sem Escala e sem os alertas dela */
+    body.sem-escala [data-tela="escala"], body.sem-escala #secao-alertas, body.sem-escala #tela-escala { display: none !important; }
     .inv-tipo:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
 
     /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
@@ -854,6 +856,7 @@
     });
 
     function mostrarTela(nome) {
+      if (nome === 'escala' && semEscala()) nome = 'inventario'; // conta só de inventário
       if (nome === 'inventario' && !usuariaAtual) {
         telaDepoisDoLogin = 'inventario';
         abrirModalLogin();
@@ -1380,16 +1383,20 @@
     // O repositório é público: não use aqui a mesma senha do Supabase.
     // Para gerar no console do navegador: await sha256('sua-senha')
     // papel 'admin' = acesso total; 'inventario' = só a aba Inventário, até expiraEm (AAAA-MM-DD, inclusive).
+    // soInventario = a conta nem vê a Escala (no Supabase: app_metadata.so_inventario = true).
     const ADMINS_LOCAIS = [
       { nome: 'Rosileia', email: 'rosileia@example.com', senhaHash: '', papel: 'admin' },
       { nome: 'Adriele',  email: 'adriele@example.com',  senhaHash: '', papel: 'admin' },
-      { nome: 'Inventário (temporário)', email: 'inventario@example.com', senhaHash: '', papel: 'inventario', expiraEm: '' }
+      { nome: 'Inventário (temporário)', email: 'inventario@example.com', senhaHash: '', papel: 'inventario', expiraEm: '' },
+      { nome: 'Admin', email: 'admin@example.com', senhaHash: '', papel: 'inventario', soInventario: true }
     ];
     const CHAVE_SESSAO = 'escala-docente:sessao';
 
-    let usuariaAtual = null; // { nome, email, papel } quando há alguém logado
+    let usuariaAtual = null; // { nome, email, papel, soInventario } quando há alguém logado
 
     function ehAdmin() { return usuariaAtual?.papel === 'admin'; }
+    // conta que só usa o Inventário: a Escala some do menu e não abre
+    function semEscala() { return !!usuariaAtual?.soInventario; }
 
     // Conta temporária: vale até o fim do dia de expiraEm (vazio = sem prazo)
     function acessoExpirado(expiraEm) {
@@ -1412,7 +1419,8 @@
     function usuariaDoSupabase(user) {
       const papel = papelDaConta(user?.app_metadata?.role, user?.app_metadata?.expira_em);
       if (!papel) return null;
-      return { nome: user.user_metadata?.nome || user.email, email: user.email, papel };
+      return { nome: user.user_metadata?.nome || user.email, email: user.email, papel,
+        soInventario: papel === 'inventario' && user.app_metadata?.so_inventario === true };
     }
 
     function motivoSemAcesso(papel, expiraEm) {
@@ -1423,7 +1431,7 @@
 
     function usuariaLocal(admin) {
       const papel = admin && papelDaConta(admin.papel, admin.expiraEm);
-      return papel ? { nome: admin.nome, email: admin.email, papel } : null;
+      return papel ? { nome: admin.nome, email: admin.email, papel, soInventario: papel === 'inventario' && !!admin.soInventario } : null;
     }
 
     const Auth = {
@@ -1483,6 +1491,8 @@
     function aplicarPermissoes() {
       document.body.classList.toggle('admin', ehAdmin());
       document.body.classList.toggle('logado', !!usuariaAtual);
+      document.body.classList.toggle('sem-escala', semEscala());
+      if (semEscala() && telaAtual === 'escala') mostrarTela('inventario');
       document.getElementById('nome-usuaria').textContent = usuariaAtual ? usuariaAtual.nome : '';
       if (!ehAdmin()) MODAIS_ADMIN.forEach(fecharModal);
       // Saiu da conta: o inventário some da tela e da memória
