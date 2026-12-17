@@ -371,9 +371,14 @@
         <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Solicitação de Materiais</h1>
         <p class="text-xs text-slate-500">Peça os materiais que vai usar. Quem pediu pode cancelar no mesmo dia.</p>
       </div>
-      <button onclick="abrirSolicitacaoMateriais()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition">
-        <span data-icone="mais" data-classe="w-4 h-4"></span> Nova solicitação
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="abrirImportacaoMateriais()" class="flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold px-4 py-3 rounded-xl">
+          <span data-icone="importar" data-classe="w-4 h-4"></span> Importar CSV
+        </button>
+        <button onclick="abrirSolicitacaoMateriais()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition">
+          <span data-icone="mais" data-classe="w-4 h-4"></span> Nova solicitação
+        </button>
+      </div>
     </div>
 
     <main class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
@@ -520,6 +525,60 @@
       <button id="mat-botao" onclick="enviarSolicitacaoMateriais()" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-40">
         <span data-icone="salvar" data-classe="w-5 h-5"></span> Enviar solicitação
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR SOLICITAÇÕES DE MATERIAIS (CSV ou lista colada) -->
+  <div id="modal-mat-importar" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full p-4 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Importar materiais solicitados</h3>
+          <p class="text-[11px] text-slate-500">Uma linha por item. As linhas do mesmo professor, UC e bimestres viram uma solicitação.</p>
+        </div>
+        <button onclick="fecharModal('modal-mat-importar')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="space-y-2">
+          <label class="flex flex-col items-center justify-center gap-1 border-2 border-dashed border-slate-200 hover:border-slate-400 hover:bg-slate-50 rounded-xl p-4 text-center cursor-pointer transition">
+            <span data-icone="importar" data-classe="w-6 h-6 text-slate-500"></span>
+            <span class="text-sm font-semibold text-slate-800">Escolher arquivo CSV</span>
+            <span id="mat-imp-arquivo-nome" class="hidden text-[11px] text-slate-500"></span>
+            <input id="mat-imp-arquivo" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="lerArquivoImportacaoMateriais(this)" class="sr-only">
+          </label>
+          <button type="button" onclick="baixarModeloCsvMateriais()" class="text-[11px] font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-600">Baixar modelo CSV</button>
+        </div>
+        <div>
+          <label for="mat-imp-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Ou cole uma lista</label>
+          <textarea id="mat-imp-texto" rows="4" oninput="colarImportacaoMateriais()" placeholder="10 cabos de rede&#10;2 alicates de crimpar&#10;1 caixa de conectores RJ45" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900 resize-y font-mono"></textarea>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 space-y-2">
+        <p class="text-[11px] font-semibold text-slate-600">Quando a linha não informar:</p>
+        <div class="grid gap-2 sm:grid-cols-3">
+          <label class="text-[11px] text-slate-500 font-medium">Professor
+            <select id="mat-imp-prof" onchange="sugerirUnidadesCurriculares(this.value); analisarImportacaoMateriais()" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+          </label>
+          <label class="text-[11px] text-slate-500 font-medium">Unidade Curricular
+            <input id="mat-imp-uc" list="mat-ucs" maxlength="150" oninput="analisarImportacaoMateriais()" placeholder="Ex.: Fundamentos de Redes" class="mt-1 w-full bg-white border-0 rounded-lg p-2 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+          </label>
+          <div class="text-[11px] text-slate-500 font-medium">
+            <span id="mat-imp-bim-rotulo">Bimestres</span>
+            <div id="mat-imp-bimestres" class="mt-1 grid grid-cols-5 gap-1" role="group" aria-labelledby="mat-imp-bim-rotulo"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="mat-imp-previa" class="space-y-2"></div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="fecharModal('modal-mat-importar')" class="text-sm font-semibold text-slate-600 hover:bg-slate-100 px-4 py-2.5 rounded-xl">Fechar</button>
+        <button id="mat-imp-botao" onclick="confirmarImportacaoMateriais()" disabled class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm disabled:opacity-40 disabled:hover:bg-emerald-600">
+          <span data-icone="salvar" data-classe="w-4 h-4"></span> <span id="mat-imp-botao-texto">Importar</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -4135,8 +4194,7 @@
 
     // Sugestões de unidade curricular: a disciplina do professor escolhido e as UCs já pedidas
     // (as dele primeiro)
-    function sugerirUnidadesCurriculares() {
-      const professorId = document.getElementById('mat-prof').value;
+    function sugerirUnidadesCurriculares(professorId = document.getElementById('mat-prof').value) {
       const vistos = new Map();
       const incluir = (nome) => { const n = String(nome || '').trim(); if (n && !vistos.has(Fala.norm(n))) vistos.set(Fala.norm(n), n); };
       incluir(DB.getProfessor(professorId)?.disc);
@@ -4514,6 +4572,378 @@
         total: { rotulo: 'TOTAL', soma: [8], contar: 7 }
       }]);
       baixarArquivo(planilha, `solicitacoes_materiais_${hojeLocalISO()}.xlsx`);
+    }
+
+    /* ---------------- IMPORTAR SOLICITAÇÕES (CSV ou lista colada) ----------------
+       1) o texto vira linhas cruas: CSV com cabeçalho reconhecido, ou uma linha por item
+          ("10 cabos de rede" → 10 × Cabos de rede);
+       2) cada linha é conferida, usando os padrões da janela (professor, UC, bimestres)
+          quando a linha não informa;
+       3) linhas do mesmo professor, UC, bimestres, data, turma e observação viram uma
+          solicitação (até 50 itens cada); só as linhas certas são gravadas. */
+
+    const matImp = { brutas: [], analisadas: [], formato: '', bimestres: new Set() };
+
+    // Nomes de coluna aceitos (sem acento, minúsculos) → campo
+    const COLUNAS_MATERIAIS = {
+      professor: ['professor', 'professora', 'professor(a)', 'docente', 'instrutor', 'instrutora', 'nome do professor', 'solicitante'],
+      uc: ['unidade curricular', 'uc', 'disciplina', 'componente curricular', 'componente'],
+      bimestres: ['bimestre', 'bimestres'],
+      categoria: ['categoria', 'tipo'],
+      item: ['item', 'itens', 'material', 'materiais', 'descricao', 'nome do item', 'produto', 'software'],
+      qtd: ['quantidade', 'qtd', 'qtde', 'qnt', 'quant', 'quant.', 'qtd.', 'unidades'],
+      homologado: ['homologado', 'e homologado', 'e homologado?', 'homologado?', 'software homologado'],
+      instalacao: ['precisa de instalacao', 'precisa de instalacao?', 'instalacao', 'precisa instalar', 'requer instalacao'],
+      dataUso: ['para quando', 'data de uso', 'data', 'quando', 'data necessaria'],
+      turma: ['turma', 'turma/finalidade', 'finalidade', 'turma ou finalidade'],
+      obs: ['observacao', 'observacoes', 'obs', 'obs.']
+    };
+
+    function cabecalhoCsvMateriais(matriz) {
+      for (let i = 0; i < Math.min(10, matriz.length); i++) {
+        const mapa = {};
+        matriz[i].forEach((titulo, c) => {
+          const n = Fala.norm(titulo).replace(/\s+/g, ' ').trim();
+          for (const [campo, nomes] of Object.entries(COLUNAS_MATERIAIS))
+            if (mapa[campo] === undefined && nomes.includes(n)) mapa[campo] = c;
+        });
+        if (mapa.item !== undefined) return { linha: i, mapa };
+      }
+      return null;
+    }
+
+    // Texto (arquivo ou colado) → linhas cruas { numero, professor, uc, bimestres, categoria, item, qtd, ... }
+    function linhasDoTextoMateriais(texto) {
+      texto = texto.replace(/^\uFEFF/, '');
+      if (!texto.trim()) return { linhas: [], formato: '' };
+      const matriz = lerCsv(texto, separadorCsv(texto));
+      const cab = cabecalhoCsvMateriais(matriz);
+      if (cab) {
+        const pega = (l, campo) => cab.mapa[campo] === undefined ? '' : (l[cab.mapa[campo]] || '');
+        const linhas = matriz.slice(cab.linha + 1)
+          .map((l, k) => {
+            const r = { numero: cab.linha + 2 + k, primeira: l[0] || '' };
+            Object.keys(COLUNAS_MATERIAIS).forEach(campo => { r[campo] = pega(l, campo); });
+            return r;
+          })
+          .filter(r => !/^(sub)?total\b/.test(Fala.norm(r.primeira).trim()) && [r.item, r.qtd].some(Boolean));
+        const nomes = {
+          professor: 'Professor', uc: 'Unidade Curricular', bimestres: 'Bimestres', categoria: 'Categoria', item: 'Item',
+          qtd: 'Quantidade', homologado: 'Homologado', instalacao: 'Precisa de instalação', dataUso: 'Para quando', turma: 'Turma', obs: 'Observação'
+        };
+        return { linhas, formato: `CSV com cabeçalho (colunas usadas: ${Object.keys(cab.mapa).map(c => nomes[c]).join(', ')})` };
+      }
+      // Sem cabeçalho: cada linha é um material, com a quantidade no começo
+      const linhas = texto.split(/\r?\n/)
+        .map((l, k) => ({ numero: k + 1, bruto: Fala.limpa(l.replace(/^\s*(?:[-*•]+|\d+[.)])\s+/, '')) }))
+        .filter(r => r.bruto)
+        .map(r => {
+          const { qtd, resto } = Fala.quantidadeInicial(r.bruto);
+          return { numero: r.numero, item: Fala.cap(resto || r.bruto), qtd: qtd ? String(qtd) : '' };
+        });
+      return { linhas, formato: 'lista, uma linha por material' };
+    }
+
+    // "1, 3", "1º e 3º", "2", "todos", "ano todo" → [1, 3]; vazio → null; inválido → []
+    function bimestresImportados(v) {
+      const n = Fala.norm(v).trim();
+      if (!n) return null;
+      if (/todos|ano todo|anual|1\s*(a|-|ao)\s*4/.test(n)) return [...BIMESTRES];
+      const nums = [...n.matchAll(/\d+/g)].map(m => Number(m[0]));
+      if (!nums.length || nums.some(b => b < 1 || b > 4)) return [];
+      return [...new Set(nums)].sort();
+    }
+
+    // sim/não → true/false; vazio → null; outra coisa → undefined
+    function simNaoImportado(v) {
+      const n = Fala.norm(v).trim();
+      if (!n) return null;
+      if (['sim', 's', 'x', 'yes', 'y', 'true', '1', 'verdadeiro'].includes(n)) return true;
+      if (['nao', 'n', 'no', 'false', '0', 'falso', '-'].includes(n)) return false;
+      return undefined;
+    }
+
+    // "20/12/2026", "20/12", "2026-12-20" → "2026-12-20"; vazio → ''; inválido → null
+    function dataImportada(v) {
+      const s = String(v || '').trim();
+      if (!s) return '';
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      let ano, mes, dia;
+      if (m) [, ano, mes, dia] = m;
+      else if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/))) {
+        [, dia, mes, ano] = m;
+        ano = !ano ? String(new Date().getFullYear()) : ano.length === 2 ? '20' + ano : ano;
+      } else return null;
+      const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+      const d = new Date(iso + 'T00:00:00');
+      return isNaN(d) || hojeLocalISO(d) !== iso ? null : iso;
+    }
+
+    // Nome do professor → id (nome igual, sem acento; ou o único que começa assim)
+    function professorImportado(nome) {
+      const n = Fala.norm(nome).replace(/\s+/g, ' ').trim();
+      if (!n) return null;
+      const lista = DB.listarProfessores();
+      const igual = lista.find(p => Fala.norm(p.nome).replace(/\s+/g, ' ').trim() === n);
+      if (igual) return igual.id;
+      const comeca = lista.filter(p => Fala.norm(p.nome).trim().startsWith(n));
+      return comeca.length === 1 ? comeca[0].id : undefined;
+    }
+
+    function desenharBimestresImportacao() {
+      const marcados = matImp.bimestres;
+      const botao = (rotulo, ativo, acao) => `
+        <button type="button" onclick="${acao}" aria-pressed="${ativo}"
+          class="py-1.5 rounded-lg text-xs font-semibold border ${ativo ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'}">${rotulo}</button>`;
+      document.getElementById('mat-imp-bimestres').innerHTML =
+        BIMESTRES.map(b => botao(`${b}º`, marcados.has(b), `alternarBimestreImportacao(${b})`)).join('') +
+        botao('Todos', marcados.size === 4, 'alternarBimestreImportacao(0)');
+    }
+
+    function alternarBimestreImportacao(b) {
+      if (!b) matImp.bimestres = matImp.bimestres.size === 4 ? new Set() : new Set(BIMESTRES);
+      else if (matImp.bimestres.has(b)) matImp.bimestres.delete(b);
+      else matImp.bimestres.add(b);
+      desenharBimestresImportacao();
+      analisarImportacaoMateriais();
+    }
+
+    function abrirImportacaoMateriais() {
+      const pref = lerPrefMateriais();
+      const select = document.getElementById('mat-imp-prof');
+      select.innerHTML = '<option value="">— a linha precisa informar —</option>' +
+        DB.listarProfessores().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+      select.value = DB.getProfessor(pref.professorId) ? pref.professorId : '';
+      document.getElementById('mat-imp-uc').value = pref.uc || '';
+      sugerirUnidadesCurriculares(select.value);
+      matImp.bimestres = new Set();
+      desenharBimestresImportacao();
+      document.getElementById('mat-imp-texto').value = '';
+      document.getElementById('mat-imp-arquivo').value = '';
+      const nome = document.getElementById('mat-imp-arquivo-nome');
+      nome.textContent = '';
+      nome.classList.add('hidden');
+      matImp.brutas = [];
+      analisarImportacaoMateriais();
+      document.getElementById('modal-mat-importar').classList.remove('hidden');
+    }
+
+    async function lerArquivoImportacaoMateriais(input) {
+      const arquivo = input.files?.[0];
+      if (!arquivo) return;
+      if (/\.xlsx?$/i.test(arquivo.name)) {
+        input.value = '';
+        return avisar('Esse arquivo é do Excel. No Excel, use Arquivo › Salvar como › "CSV (separado por vírgulas)" e envie o .csv.');
+      }
+      if (arquivo.size > 5 * 1024 * 1024) { input.value = ''; return avisar('Arquivo grande demais (limite de 5 MB).'); }
+      const bytes = await arquivo.arrayBuffer();
+      // CSV do Excel no Windows costuma vir em Windows-1252, não em UTF-8
+      let texto;
+      try { texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch (e) { texto = new TextDecoder('windows-1252').decode(bytes); }
+      const nome = document.getElementById('mat-imp-arquivo-nome');
+      nome.textContent = arquivo.name;
+      nome.classList.remove('hidden');
+      document.getElementById('mat-imp-texto').value = '';
+      carregarTextoImportacaoMateriais(texto);
+    }
+
+    let esperaColarMateriais = null;
+    function colarImportacaoMateriais() {
+      clearTimeout(esperaColarMateriais);
+      esperaColarMateriais = setTimeout(() => {
+        document.getElementById('mat-imp-arquivo').value = '';
+        document.getElementById('mat-imp-arquivo-nome').classList.add('hidden');
+        carregarTextoImportacaoMateriais(document.getElementById('mat-imp-texto').value);
+      }, 250);
+    }
+
+    function carregarTextoImportacaoMateriais(texto) {
+      const { linhas, formato } = linhasDoTextoMateriais(texto);
+      matImp.brutas = linhas.slice(0, LIMITE_IMPORTACAO);
+      matImp.total = linhas.length;
+      matImp.formato = formato;
+      analisarImportacaoMateriais();
+    }
+
+    // Confere cada linha e monta os dados prontos para gravar
+    function analisarImportacaoMateriais() {
+      const profPadrao = document.getElementById('mat-imp-prof').value;
+      const ucPadrao = document.getElementById('mat-imp-uc').value.trim();
+      const bimPadrao = [...matImp.bimestres].sort();
+      const hoje = hojeLocalISO();
+      matImp.analisadas = matImp.brutas.map(r => {
+        const erros = [];
+        let professorId = profPadrao;
+        if (r.professor) {
+          professorId = professorImportado(r.professor);
+          if (professorId === undefined) erros.push(`professor "${r.professor}" não encontrado`);
+        }
+        if (!professorId) professorId = '';
+        if (!professorId && !r.professor) erros.push('falta o professor');
+
+        const uc = String(r.uc || '').trim() || ucPadrao;
+        if (!uc) erros.push('falta a unidade curricular');
+
+        let bimestres = bimestresImportados(r.bimestres);
+        if (bimestres && !bimestres.length) { erros.push(`bimestre "${r.bimestres}" inválido (use 1 a 4 ou Todos)`); bimestres = []; }
+        if (!bimestres) bimestres = bimPadrao;
+        if (!bimestres.length && !erros.some(e => e.startsWith('bimestre'))) erros.push('falta o bimestre');
+
+        const item = String(r.item || '').trim();
+        if (!item) erros.push('falta o item');
+        else if (item.length > 200) erros.push('item com mais de 200 caracteres');
+        const qtd = quantidadeImportada(r.qtd);
+        if (qtd === null || qtd > 100000) erros.push(`quantidade "${r.qtd}" inválida`);
+
+        const cat = Fala.norm(r.categoria).trim();
+        const categoria = !cat || cat.startsWith('mater') ? 'Material' : cat.startsWith('soft') ? 'Software' : null;
+        if (!categoria) erros.push(`categoria "${r.categoria}" inválida (Material ou Software)`);
+        let homologado = null, precisaInstalacao = null;
+        if (categoria === 'Software') {
+          homologado = simNaoImportado(r.homologado);
+          precisaInstalacao = simNaoImportado(r.instalacao);
+          if (homologado === null || homologado === undefined) erros.push('software: diga se é homologado (Sim/Não)');
+          if (precisaInstalacao === null || precisaInstalacao === undefined) erros.push('software: diga se precisa de instalação (Sim/Não)');
+        }
+
+        const dataUso = dataImportada(r.dataUso);
+        if (dataUso === null) erros.push(`data "${r.dataUso}" inválida (use dd/mm/aaaa)`);
+        else if (dataUso && dataUso < hoje) erros.push('a data de uso já passou');
+
+        return {
+          numero: r.numero, erros,
+          dados: {
+            professorId, uc, bimestres, item, qtd: qtd || 0, categoria: categoria || r.categoria,
+            homologado, precisaInstalacao, dataUso: dataUso || '',
+            turma: String(r.turma || '').trim().slice(0, 120), obs: String(r.obs || '').trim().slice(0, 1000)
+          }
+        };
+      });
+      desenharPreviaImportacaoMateriais();
+    }
+
+    // Linhas certas → solicitações: mesmo professor, UC, bimestres, data, turma e observação;
+    // no máximo 50 itens por solicitação
+    function agruparImportacaoMateriais() {
+      const grupos = new Map();
+      matImp.analisadas.filter(r => !r.erros.length).forEach(r => {
+        const d = r.dados;
+        const chave = [d.professorId, Fala.norm(d.uc), d.bimestres.join(','), d.dataUso, Fala.norm(d.turma), d.obs].join('|');
+        if (!grupos.has(chave)) grupos.set(chave, []);
+        grupos.get(chave).push(r);
+      });
+      const solicitacoes = [];
+      for (const linhas of grupos.values()) {
+        for (let i = 0; i < linhas.length; i += 50) solicitacoes.push(linhas.slice(i, i + 50));
+      }
+      return solicitacoes;
+    }
+
+    function desenharPreviaImportacaoMateriais() {
+      const el = document.getElementById('mat-imp-previa');
+      const boas = matImp.analisadas.filter(r => !r.erros.length);
+      const ruins = matImp.analisadas.length - boas.length;
+      const grupos = agruparImportacaoMateriais();
+      const botao = document.getElementById('mat-imp-botao');
+      botao.disabled = !boas.length;
+      document.getElementById('mat-imp-botao-texto').textContent = boas.length
+        ? `Importar ${plural(boas.length, 'item', 'itens')} em ${plural(grupos.length, 'solicitação', 'solicitações')}` : 'Importar';
+      if (!matImp.brutas.length) { el.innerHTML = ''; return; }
+
+      const excesso = matImp.total > LIMITE_IMPORTACAO
+        ? `<p class="text-xs text-amber-700">O arquivo tem ${matImp.total} linhas; só as ${LIMITE_IMPORTACAO} primeiras entram de cada vez.</p>` : '';
+      const simNao = (v) => v === true ? 'Sim' : v === false ? 'Não' : '';
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span class="text-slate-500">${esc(matImp.formato)}</span>
+          <span class="font-semibold text-emerald-700">${plural(boas.length, 'item pronto', 'itens prontos')} · ${plural(grupos.length, 'solicitação', 'solicitações')}</span>
+          ${ruins ? `<span class="font-semibold text-rose-600">${ruins} com problema (${ruins === 1 ? 'fica' : 'ficam'} de fora)</span>` : ''}
+        </div>${excesso}
+        <div class="overflow-auto max-h-[45vh] border border-slate-200 rounded-xl">
+          <table class="w-full text-xs text-slate-700">
+            <thead class="sticky top-0 bg-slate-800 text-white"><tr>
+              <th class="px-2 py-2 text-center font-semibold">Linha</th>
+              <th class="px-2 py-2 text-left font-semibold">Professor</th>
+              <th class="px-2 py-2 text-left font-semibold">UC</th>
+              <th class="px-2 py-2 text-center font-semibold">Bimestres</th>
+              <th class="px-2 py-2 text-center font-semibold">Categoria</th>
+              <th class="px-2 py-2 text-left font-semibold">Item</th>
+              <th class="px-2 py-2 text-center font-semibold">Qtd</th>
+              <th class="px-2 py-2 text-center font-semibold">Homol.</th>
+              <th class="px-2 py-2 text-center font-semibold">Instal.</th>
+              <th class="px-2 py-2 text-left font-semibold">Situação</th>
+            </tr></thead>
+            <tbody>${matImp.analisadas.map((r, k) => {
+              const d = r.dados;
+              return `
+              <tr class="${r.erros.length ? 'bg-rose-50' : k % 2 ? 'bg-slate-50' : ''} border-t border-slate-100">
+                <td class="px-2 py-1.5 text-center text-slate-400">${r.numero}</td>
+                <td class="px-2 py-1.5 whitespace-nowrap">${d.professorId ? esc(nomeDoProfessor(d.professorId)) : '—'}</td>
+                <td class="px-2 py-1.5 min-w-[8rem]">${esc(d.uc) || '—'}</td>
+                <td class="px-2 py-1.5 text-center whitespace-nowrap">${d.bimestres.length === 4 ? 'Todos' : d.bimestres.map(b => b + 'º').join(', ') || '—'}</td>
+                <td class="px-2 py-1.5 text-center">${esc(d.categoria)}</td>
+                <td class="px-2 py-1.5 min-w-[10rem] font-medium text-slate-900">${esc(d.item) || '—'}</td>
+                <td class="px-2 py-1.5 text-center font-bold">${d.qtd || '—'}</td>
+                <td class="px-2 py-1.5 text-center">${simNao(d.homologado)}</td>
+                <td class="px-2 py-1.5 text-center">${simNao(d.precisaInstalacao)}</td>
+                <td class="px-2 py-1.5 min-w-[10rem] ${r.erros.length ? 'text-rose-700 font-semibold' : 'text-emerald-700'}">${r.erros.length ? esc(r.erros.join('; ')) : 'OK'}</td>
+              </tr>`;
+            }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    // Grava uma solicitação por grupo; as que já entraram saem da prévia se algo falhar no meio
+    async function confirmarImportacaoMateriais() {
+      const grupos = agruparImportacaoMateriais();
+      if (!grupos.length) return;
+      const botao = document.getElementById('mat-imp-botao');
+      const textoBotao = document.getElementById('mat-imp-botao-texto');
+      botao.disabled = true;
+      const gravadas = new Set();
+      let feitas = 0, itens = 0;
+      try {
+        for (const linhas of grupos) {
+          textoBotao.textContent = `Importando ${feitas + 1} de ${grupos.length}...`;
+          const d = linhas[0].dados;
+          await Repo.criarSolicitacao({
+            professorId: d.professorId, uc: d.uc, bimestres: d.bimestres, dataUso: d.dataUso, turma: d.turma, obs: d.obs,
+            itens: linhas.map(r => r.dados.categoria === 'Software'
+              ? { material: r.dados.item, qtd: r.dados.qtd, categoria: 'Software', homologado: r.dados.homologado, precisaInstalacao: r.dados.precisaInstalacao }
+              : { material: r.dados.item, qtd: r.dados.qtd, categoria: 'Material' })
+          });
+          linhas.forEach(r => gravadas.add(r));
+          feitas++;
+          itens += linhas.length;
+        }
+        const ucPadrao = document.getElementById('mat-imp-uc').value.trim();
+        const profPadrao = document.getElementById('mat-imp-prof').value;
+        if (profPadrao) guardarPrefMateriais(profPadrao, lerPrefMateriais().turma || '', ucPadrao);
+        fecharModal('modal-mat-importar');
+        await recarregarSolicitacoes();
+        avisar(`Importação concluída: ${plural(itens, 'item', 'itens')} em ${plural(feitas, 'solicitação', 'solicitações')}.`);
+      } catch (e) {
+        // tira da prévia o que já foi gravado, para não duplicar ao tentar de novo
+        matImp.brutas = matImp.brutas.filter((_, k) => !gravadas.has(matImp.analisadas[k]));
+        analisarImportacaoMateriais();
+        await recarregarSolicitacoes();
+        avisar(`Não foi possível terminar: ${e.message}` + (feitas ? `\n\n${plural(feitas, 'solicitação já foi gravada', 'solicitações já foram gravadas')}; elas saíram da prévia. Toque em Importar de novo para enviar o resto.` : ''));
+      } finally {
+        desenharPreviaImportacaoMateriais();
+      }
+    }
+
+    function baixarModeloCsvMateriais() {
+      const linhas = [
+        ['Professor', 'Unidade Curricular', 'Bimestres', 'Categoria', 'Item', 'Quantidade', 'Homologado', 'Precisa de instalação', 'Para quando', 'Turma', 'Observação'],
+        [DB.listarProfessores()[0]?.nome || 'Nome do professor', 'Fundamentos de Redes', '1, 2', 'Material', 'Cabo de rede (metro)', '50', '', '', '', '', ''],
+        [DB.listarProfessores()[0]?.nome || 'Nome do professor', 'Fundamentos de Redes', '1, 2', 'Material', 'Conector RJ45', '100', '', '', '', '', ''],
+        [DB.listarProfessores()[0]?.nome || 'Nome do professor', 'Fundamentos de Redes', 'Todos', 'Software', 'Cisco Packet Tracer', '20', 'Sim', 'Não', '', '', 'Nos computadores do laboratório']
+      ];
+      const csv = '\uFEFF' + linhas.map(l => l.map(c => /[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(';')).join('\r\n');
+      baixarArquivo(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'modelo_solicitacao_materiais.csv');
     }
 
     /* ==========================================================================
