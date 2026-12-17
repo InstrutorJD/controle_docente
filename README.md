@@ -65,6 +65,16 @@ As senhas **não ficam no repositório**, que é público. Elas são definidas n
   A conferência é feita na própria página, então isso só separa as telas e **não protege os dados**. Para proteção de verdade, use o Supabase.
 - A leitura dos dados continua pública, então a Produtividade fica escondida na tela, mas os números que ela usa podem ser lidos pela API por quem tiver o link.
 
+## Calendário escolar
+
+O calendário oficial de 2027 (`Calendario Escolar SEDUC-GO 2027.csv`) está copiado dentro do `index.html`, na lista `CALENDARIO_ESCOLAR`. Ele aparece nos calendários da Escala e dos Notebooks, com uma cor por categoria e uma legenda embaixo:
+
+- **Feriado** (vermelho), **Recesso** (laranja), **Férias** (azul-petróleo), **Marco do ano letivo** (verde), **Trabalho Coletivo** (roxo), **Avaliação/Bimestre** (azul) e **Evento escolar** (rosa).
+- Eventos de vários dias, como as férias, aparecem numa barra só.
+- Todo dia marcado como **não letivo** (feriado, recesso, férias e eventos sem aula) fica com o fundo pintado e conta como dia sem aula: as turmas não entram na escala nem nas horas desse dia.
+- No status de hoje e no quadro do dia, os eventos do dia aparecem em faixas coloridas.
+- Nos anos sem calendário escolar, valem os feriados nacionais calculados. Para outro ano, acrescente as linhas na lista `CALENDARIO_ESCOLAR`.
+
 ## Notebooks
 
 A aba **Notebooks** (menu lateral) serve para reservar os notebooks das cases. Ela é aberta a quem tem o link, sem login: a pessoa escolhe o próprio nome na lista de professores cadastrados.

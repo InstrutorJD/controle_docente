@@ -47,6 +47,9 @@
     /* Notebooks: etiqueta da reserva quebra a linha em vez de cortar o nome; a lista não tem horário */
     #nb-calendario .fc-daygrid-event, #nb-calendario .fc-event-title { white-space: normal !important; overflow: visible !important; }
     #nb-calendario .fc-list-event-time { display: none; }
+    /* Calendário escolar: barra forte e nome inteiro (quebra a linha em vez de cortar) */
+    .fc .evento-escolar { font-weight: 600; }
+    .fc-daygrid .evento-escolar .fc-event-title { white-space: normal; }
 
     /* Menu lateral: escondido, abre como gaveta pelo botão do topo */
     .item-menu { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; font-weight: 500; color: #475569; text-align: left; transition: background-color .15s, color .15s; }
@@ -175,6 +178,7 @@
     <!-- CALENDÁRIO -->
     <main class="bg-white p-3 sm:p-4 md:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
       <div id="calendar" class="min-h-[550px]"></div>
+      <div data-legenda-escolar class="flex flex-wrap gap-x-4 gap-y-1.5 pt-3 mt-3 border-t border-slate-100"></div>
     </main>
 
   </div>
@@ -349,6 +353,7 @@
         <span class="text-slate-400">· Professor · Case (quantidade)</span>
       </div>
       <div id="nb-calendario" class="min-h-[450px]"></div>
+      <div data-legenda-escolar class="flex flex-wrap gap-x-4 gap-y-1.5 pt-3 mt-3 border-t border-slate-100"></div>
     </main>
 
   </div>
@@ -1965,6 +1970,161 @@
       return feriadosCache.get(ano);
     }
 
+    /* ---------------- CALENDÁRIO ESCOLAR ----------------
+       Calendário oficial (Calendário Escolar SEDUC-GO 2027.csv). Nos anos que ele
+       cobre, substitui a lista de feriados calculada acima: todo dia com
+       letivo: false (feriado, recesso, férias...) conta como dia sem aula.
+       Para outro ano, acrescente as linhas aqui (fim = último dia, inclusivo). */
+    const CALENDARIO_ESCOLAR = [
+      { inicio: '2027-01-01', nome: 'Ano novo', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-01-02', fim: '2027-01-15', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-01-18', nome: 'Início do Ano Letivo e Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-01-19', nome: 'Início das Aulas e Acolhimento dos Estudantes', categoria: 'Marco do ano letivo', letivo: true },
+      { inicio: '2027-02-02', nome: 'Avaliação Diagnóstica', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-02-05', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-02-08', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-02-09', nome: 'Carnaval', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-02-10', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-03-01', nome: 'Avaliação Fluência Leitora', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-03-03', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-03-15', nome: 'Dia do Estudante de Atitude', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-03-25', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-03-26', nome: 'Sexta-feira Santa', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-03-28', nome: 'Páscoa', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-03-30', fim: '2027-04-01', nome: 'Blocos de Avaliações', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-04-09', nome: 'Conselho de Classe/Encerramento do Bimestre', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-04-20', nome: 'Dia Estadual da Paz na Escola', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-04-21', nome: 'Tiradentes', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-05-01', nome: 'Dia do trabalho', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-05-05', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-05-27', nome: 'Corpus Christi', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-05-28', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-06-01', nome: 'Avaliação Formativa', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-06-15', fim: '2027-06-17', nome: 'Blocos de Avaliações', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-06-23', nome: 'Culminância Eletiva', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-06-30', nome: 'Conselho de Classe/Encerramento do Bimestre', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-07-01', fim: '2027-07-30', nome: 'Férias', categoria: 'Férias', letivo: false },
+      { inicio: '2027-07-31', nome: 'Evento não informado', categoria: 'Evento escolar', letivo: false },
+      { inicio: '2027-08-02', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-08-03', nome: 'Retorno das aulas', categoria: 'Marco do ano letivo', letivo: true },
+      { inicio: '2027-08-06', nome: 'Dia e Semana Estadual de Comemoração à Lei Maria da Penha', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-08-11', nome: 'Dia do Estudante', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-09-01', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-09-06', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-09-07', nome: 'Independência do Brasil', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-09-17', nome: 'Dia e Semana Nacional de Trânsito nas Escolas', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-09-21', fim: '2027-09-23', nome: 'Blocos de Avaliações', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-10-05', nome: 'Avaliação Externa/Institucional', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-10-07', nome: 'Dia Nacional de Segurança e de Saúde nas Escolas', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-10-08', nome: 'Conselho de Classe/Encerramento do Bimestre', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-10-11', nome: 'Recesso escolar', categoria: 'Recesso', letivo: false },
+      { inicio: '2027-10-12', nome: 'Nossa Senhora Aparecida', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-10-15', nome: 'Comemoração Dia do Professor', categoria: 'Evento escolar', letivo: false },
+      { inicio: '2027-10-21', nome: 'Dia Estadual da Família na Escola', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-10-28', nome: 'Dia do Servidor Público', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-11-02', nome: 'Finados', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-11-03', nome: 'Avaliação Fluência Leitora', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-11-10', nome: 'Trabalho Coletivo', categoria: 'Trabalho Coletivo', letivo: true },
+      { inicio: '2027-11-15', nome: 'Proclamação da República do Brasil', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-11-20', nome: 'Dia Nacional de Zumbi e da Consciência Negra', categoria: 'Feriado', letivo: false },
+      { inicio: '2027-11-30', fim: '2027-12-02', nome: 'Blocos de Avaliações', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-12-08', nome: 'Culminância Eletiva', categoria: 'Evento escolar', letivo: true },
+      { inicio: '2027-12-17', nome: 'Término das aulas/Conselho de classe', categoria: 'Avaliação/Bimestre', letivo: true },
+      { inicio: '2027-12-25', nome: 'Natal', categoria: 'Feriado', letivo: false },
+    ];
+
+    // Uma cor por categoria (forte, para destacar dos chips claros da escala) e um fundo
+    // suave para pintar os dias sem aula no calendário.
+    const CATEGORIAS_ESCOLARES = {
+      'Feriado':             { icone: '📅', cor: '#be123c', fundo: '#ffe4e6' },
+      'Recesso':             { icone: '⏸️', cor: '#c2410c', fundo: '#ffedd5' },
+      'Férias':              { icone: '🏖️', cor: '#0e7490', fundo: '#cffafe' },
+      'Marco do ano letivo': { icone: '🚩', cor: '#047857', fundo: '#d1fae5' },
+      'Trabalho Coletivo':   { icone: '👥', cor: '#6d28d9', fundo: '#ede9fe' },
+      'Avaliação/Bimestre':  { icone: '📝', cor: '#1d4ed8', fundo: '#dbeafe' },
+      'Evento escolar':      { icone: '🎉', cor: '#be185d', fundo: '#fce7f3' }
+    };
+    const CATEGORIA_PADRAO = { icone: '📌', cor: '#475569', fundo: '#f1f5f9' };
+    const estiloCategoria = (categoria) => CATEGORIAS_ESCOLARES[categoria] || CATEGORIA_PADRAO;
+
+    const ANOS_DO_CALENDARIO_ESCOLAR = new Set(CALENDARIO_ESCOLAR.flatMap(e => [e.inicio, e.fim || e.inicio]).map(d => Number(d.slice(0, 4))));
+
+    // Eventos escolares que pegam este dia
+    function eventosEscolaresDoDia(dataISO) {
+      return CALENDARIO_ESCOLAR.filter(e => e.inicio <= dataISO && dataISO <= (e.fim || e.inicio));
+    }
+
+    // Dia sem aula: { nome, categoria } ou null. Ano com calendário escolar: o que ele
+    // disser; outros anos: os feriados nacionais calculados.
+    function diaNaoLetivo(dataISO) {
+      const ano = Number(dataISO.slice(0, 4));
+      if (ANOS_DO_CALENDARIO_ESCOLAR.has(ano)) {
+        const e = eventosEscolaresDoDia(dataISO).find(x => !x.letivo);
+        return e ? { nome: e.nome, categoria: e.categoria } : null;
+      }
+      const f = feriadosDoAno(ano).find(x => x.data === dataISO);
+      return f ? { nome: f.nome, categoria: 'Feriado' } : null;
+    }
+
+    // Eventos do FullCalendar para o intervalo [inicio, fim): uma barra colorida por evento
+    // (os de vários dias ficam numa barra só) e, nos dias sem aula, o fundo do dia pintado.
+    function eventosEscolaresNoIntervalo(inicio, fim, prefixo) {
+      const eventos = [];
+      const adicionar = (e, i) => {
+        const ultimo = e.fim || e.inicio;
+        if (ultimo < inicio || e.inicio >= fim) return;
+        const est = estiloCategoria(e.categoria);
+        const base = { start: e.inicio, end: addDiasISO(ultimo, 1), allDay: true, editable: false };
+        eventos.push({
+          ...base, id: `${prefixo}-escolar-${i}`,
+          title: `${est.icone} ${e.nome}`,
+          backgroundColor: est.cor, borderColor: est.cor, textColor: '#ffffff',
+          classNames: ['evento-escolar'],
+          extendedProps: { ordem: -1, escolar: true, categoria: e.categoria }
+        });
+        if (!e.letivo) eventos.push({ ...base, id: `${prefixo}-escolar-fundo-${i}`, display: 'background', backgroundColor: est.fundo });
+      };
+      CALENDARIO_ESCOLAR.forEach(adicionar);
+      // anos fora do calendário escolar: feriados nacionais calculados
+      for (let ano = Number(inicio.slice(0, 4)); ano <= Number(fim.slice(0, 4)); ano++) {
+        if (ANOS_DO_CALENDARIO_ESCOLAR.has(ano)) continue;
+        feriadosDoAno(ano).forEach((f, i) => adicionar({ inicio: f.data, nome: f.nome, categoria: 'Feriado', letivo: false }, `${ano}-${i}`));
+      }
+      return eventos;
+    }
+
+    // Eventos do dia para os painéis: do calendário escolar ou, fora dele, o feriado nacional
+    function eventosParaPainel(dataISO) {
+      if (ANOS_DO_CALENDARIO_ESCOLAR.has(Number(dataISO.slice(0, 4)))) return eventosEscolaresDoDia(dataISO);
+      const d = diaNaoLetivo(dataISO);
+      return d ? [{ ...d, letivo: false }] : [];
+    }
+
+    // Faixas coloridas com os eventos escolares do dia; nos dias sem aula, com o aviso `semAula`
+    function faixasEscolaresDoDia(dataISO, semAula, classeExtra = '') {
+      return eventosParaPainel(dataISO).map(e => {
+        const est = estiloCategoria(e.categoria);
+        return `<div class="${classeExtra} text-xs font-semibold px-3 py-2 rounded-lg text-white" style="background:${est.cor}">
+          ${est.icone} ${esc(e.categoria)}: ${esc(e.nome)}${e.letivo ? '' : ` <span class="font-normal opacity-90">— ${esc(semAula)}</span>`}
+        </div>`;
+      }).join('');
+    }
+
+    // Barra de vários dias (férias, recesso...): não abre um dia só ao ser clicada
+    function eventoDeVariosDias(ev) {
+      return !!ev.extendedProps.escolar && !!ev.end && addDiasISO(hojeLocalISO(ev.start), 1) !== hojeLocalISO(ev.end);
+    }
+
+    // Legenda das cores (só as categorias que aparecem no calendário)
+    function legendaCalendarioEscolar() {
+      const usadas = new Set(CALENDARIO_ESCOLAR.map(e => e.categoria));
+      usadas.add('Feriado');
+      return Object.entries(CATEGORIAS_ESCOLARES).filter(([nome]) => usadas.has(nome)).map(([nome, est]) => `
+        <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+          <span class="w-3 h-3 rounded" style="background:${est.cor}"></span>${esc(nome)}
+        </span>`).join('');
+    }
+
     const DB = {
       // Professores
       listarProfessores: () => state.professores,
@@ -1995,11 +2155,8 @@
         );
       },
 
-      getFeriado: (dataISO) => {
-        const ano = parseInt(dataISO.split('-')[0]);
-        const f = feriadosDoAno(ano).find(f => f.data === dataISO);
-        return f ? f.nome : null;
-      },
+      // Nome do dia sem aula (feriado, recesso, férias... do calendário escolar) ou null
+      getFeriado: (dataISO) => diaNaoLetivo(dataISO)?.nome || null,
 
       // true se essa ausência realmente derruba alguma turma do professor em algum dia do período
       // (se o professor estava livre naquele(s) dia(s), a ausência não precisa de substituto)
@@ -2255,6 +2412,7 @@
         },
         selectable: true,
         dayMaxEvents: 5,
+        eventOrder: 'ordem,title', // eventos escolares primeiro, depois os chips
         height: 'auto',
         // Clicar no dia abre o quadro daquele dia; o painel de status fica sempre em hoje
         dateClick: (info) => abrirQuadroDia(info.dateStr),
@@ -2268,6 +2426,7 @@
         },
         eventClick: (info) => {
           const props = info.event.extendedProps;
+          if (eventoDeVariosDias(info.event)) return; // férias/recesso: o clique no dia fica para o fundo
           if (props.tipoChip === 'ausente' && props.ausenciaId && ehAdmin()) {
             abrirModalEditarAusencia(props.ausenciaId);
           } else {
@@ -2281,6 +2440,7 @@
         }
       });
       calendar.render();
+      document.querySelectorAll('[data-legenda-escolar]').forEach(el => { el.innerHTML = legendaCalendarioEscolar(); });
 
       renderOptionsProfessores();
       atualizarPainelStatus(dataSelecionadaAtual);
@@ -2556,22 +2716,10 @@
       fecharModal('modal-editar-ausencia');
     }
 
+    // Eventos do calendário escolar (e feriados de anos sem calendário) no intervalo visível
     function renderFeriadosNoCalendario() {
-      const anoAtual = new Date().getFullYear();
-      for (let ano = anoAtual - 1; ano <= anoAtual + 2; ano++) {
-        feriadosDoAno(ano).forEach(f => {
-          calendar.addEvent({
-            id: 'feriado-' + f.data,
-            title: '📅 ' + f.nome,
-            start: f.data,
-            allDay: true,
-            editable: false,
-            backgroundColor: '#e2e8f0',
-            textColor: '#334155',
-            borderColor: 'transparent'
-          });
-        });
-      }
+      if (!rangeVisivel) return;
+      eventosEscolaresNoIntervalo(rangeVisivel.inicio, rangeVisivel.fimExclusivo, 'esc').forEach(e => calendar.addEvent(e));
     }
 
     // Gera um chip colorido por professor/dia no intervalo visível do calendário:
@@ -2595,7 +2743,7 @@
             backgroundColor: '#fecaca',
             textColor: '#7f1d1d',
             borderColor: 'transparent',
-            extendedProps: { tipoChip: 'ausente', ausenciaId: a.ausenciaId }
+            extendedProps: { ordem: 0, tipoChip: 'ausente', ausenciaId: a.ausenciaId }
           });
         });
 
@@ -2612,7 +2760,7 @@
               backgroundColor: '#bfdbfe',
               textColor: '#1e3a8a',
               borderColor: 'transparent',
-              extendedProps: { tipoChip: 'aula' }
+              extendedProps: { ordem: 0, tipoChip: 'aula' }
             });
           });
 
@@ -2626,7 +2774,7 @@
               backgroundColor: '#bbf7d0',
               textColor: '#14532d',
               borderColor: 'transparent',
-              extendedProps: { tipoChip: 'livre' }
+              extendedProps: { ordem: 0, tipoChip: 'livre' }
             });
           });
         }
@@ -2650,9 +2798,7 @@
 
       const { livres, emAula, ausentes, feriado } = DB.statusDoDia(dataISO);
 
-      const bannerFeriado = feriado
-        ? `<div class="md:col-span-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg -mb-1">📅 Feriado Nacional: ${feriado} — não letivo, turmas não contabilizadas hoje.</div>`
-        : '';
+      const bannerFeriado = faixasEscolaresDoDia(dataISO, 'não letivo, turmas não contabilizadas hoje.', 'md:col-span-3 -mb-1');
 
       const painel = document.getElementById('painel-status');
       painel.innerHTML = `
@@ -3111,9 +3257,11 @@
           </div>`;
       }).join('');
 
+      const faixasEscolares = faixasEscolaresDoDia(dataISO, 'não há aulas.');
       const secaoAulas = feriado
-        ? `<div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold px-3 py-2 rounded-lg">📅 Feriado Nacional: ${esc(feriado)} — não há aulas.</div>`
-        : (blocosTurno || `<p class="text-xs text-slate-400">Nenhuma aula neste dia.</p>`);
+        ? `<div class="space-y-1.5">${faixasEscolares}</div>`
+        : (faixasEscolares ? `<div class="space-y-1.5 mb-3">${faixasEscolares}</div>` : '') +
+          (blocosTurno || `<p class="text-xs text-slate-400">Nenhuma aula neste dia.</p>`);
 
       const secaoAusencias = ausenciasDia.length
         ? ausenciasDia.map(a => {
@@ -3145,7 +3293,7 @@
       const semSub = ausentes.filter(a => a.afetaTurma && !a.substituto).length;
       const profsEmAula = new Set(emAula.map(e => e.prof.id)).size;
       document.getElementById('quadro-dia-resumo').textContent = feriado
-        ? `Feriado: ${feriado}`
+        ? `Sem aula: ${feriado}`
         : `${turmasDia.length} turma(s) com aula • ${profsEmAula} professor(es) em aula • ${ausenciasDia.length} ausência(s)` +
           (semSub ? ` • ${semSub} sem substituto` : '') + ` • ${livres.length} livre(s)`;
 
@@ -3342,7 +3490,7 @@
       const feriado = DB.getFeriado(hoje);
       el.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Livres hoje${feriado ? ` <span class="normal-case font-medium text-amber-700">· Feriado: ${esc(feriado)}</span>` : ''}</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Livres hoje${feriado ? ` <span class="normal-case font-medium text-amber-700">· Sem aula: ${esc(feriado)}</span>` : ''}</span>
           <span class="text-xs text-slate-500">${plural(nb.cases.length, 'case', 'cases')} · ${plural(total, 'notebook', 'notebooks')}</span>
         </div>
         <div class="overflow-x-auto -mx-1">
@@ -3413,7 +3561,7 @@
         navLinks: true,
         navLinkDayClick: (data) => abrirReservaNotebook({ data: hojeLocalISO(data) }),
         dateClick: (info) => abrirReservaNotebook({ data: info.dateStr }),
-        eventClick: (info) => abrirReservaNotebook({ data: hojeLocalISO(info.event.start), turno: info.event.extendedProps.turno }),
+        eventClick: (info) => eventoDeVariosDias(info.event) || abrirReservaNotebook({ data: hojeLocalISO(info.event.start), turno: info.event.extendedProps.turno }),
         datesSet: (info) => {
           nb.range = { inicio: hojeLocalISO(info.start), fim: hojeLocalISO(info.end) };
           atualizarCalendarioNotebooks();
@@ -3433,11 +3581,7 @@
       if (!cal || !nb.range) return;
       cal.removeAllEvents();
       const { inicio, fim } = nb.range;
-      const anos = new Set([inicio.slice(0, 4), fim.slice(0, 4)].map(Number));
-      anos.forEach(ano => feriadosDoAno(ano).filter(f => f.data >= inicio && f.data < fim).forEach(f => cal.addEvent({
-        id: 'nb-feriado-' + f.data, title: '📅 ' + f.nome, start: f.data, allDay: true,
-        backgroundColor: '#e2e8f0', textColor: '#334155', borderColor: 'transparent', extendedProps: { ordem: -1 }
-      })));
+      eventosEscolaresNoIntervalo(inicio, fim, 'nb').forEach(e => cal.addEvent(e));
       nb.reservas.filter(r => r.data >= inicio && r.data < fim).forEach(r => {
         const [fundo, texto] = CORES_TURNO_NB[r.turno] || ['#e2e8f0', '#334155'];
         cal.addEvent({
@@ -3535,7 +3679,7 @@
       document.getElementById('nb-r-sair-edicao').classList.toggle('hidden', !editando);
       const passado = f.data < hojeLocalISO();
       const feriado = DB.getFeriado(f.data);
-      document.getElementById('nb-r-dia-extenso').textContent = dataPorExtenso(f.data) + (feriado ? ' · Feriado: ' + feriado : '');
+      document.getElementById('nb-r-dia-extenso').textContent = dataPorExtenso(f.data) + (feriado ? ' · Sem aula: ' + feriado : '');
 
       document.getElementById('nb-r-turnos').innerHTML = TURNOS_NB.map(t => `
         <button type="button" onclick="nbEscolherTurno('${t}')" aria-pressed="${t === f.turno}"
