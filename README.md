@@ -90,8 +90,9 @@ O nome, o turno e a case ficam lembrados no aparelho.
 
 - O quadro *Livres hoje* mostra quantos notebooks sobram em cada case e turno.
 - O calendário usa a mesma visão Semanal/Mensal da Escala. Cada reserva aparece como *Turno · Professor · Case (quantidade)*.
-- A janela de reserva lista as reservas do dia, com o nome de cada professor e o botão **Cancelar**.
-- O banco não deixa reservar mais notebooks do que a case tem, nem dias passados, mesmo com duas pessoas reservando ao mesmo tempo.
+- A janela de reserva lista as reservas do dia, com o nome de cada professor e os botões **Editar** (muda professor, dia, turno, case ou quantidade; só de hoje em diante) e **Cancelar**.
+- Cada professor tem uma reserva só por case, dia e turno. Se reservar de novo na mesma case e turno (ou editar uma reserva para cair onde já tem outra), as quantidades se somam numa reserva única. A janela avisa antes de salvar.
+- O banco não deixa reservar mais notebooks do que a case tem, nem dias passados, mesmo com duas pessoas reservando ao mesmo tempo. Reservar e editar passam pela função `salvar_reserva_notebook()`.
 - Qualquer pessoa cancela reservas de hoje em diante; as de dias passados, só administradoras.
 - Quem não está logado vê só o nome e o total de cada case (função `cases_notebooks()`). O resto do inventário continua fechado.
 

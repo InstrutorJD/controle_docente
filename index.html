@@ -359,7 +359,7 @@
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
       <div class="flex justify-between items-start gap-2">
         <div class="min-w-0">
-          <h3 class="text-sm font-bold text-slate-900">Reservar notebooks</h3>
+          <h3 id="nb-r-titulo" class="text-sm font-bold text-slate-900">Reservar notebooks</h3>
           <p id="nb-r-dia-extenso" class="text-[11px] text-slate-500"></p>
         </div>
         <button onclick="fecharModal('modal-nb-reserva')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
@@ -367,7 +367,7 @@
 
       <div>
         <label for="nb-r-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
-        <select id="nb-r-prof" onchange="guardarPrefNotebook()" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <select id="nb-r-prof" onchange="nbProfessorMudou()" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
       </div>
 
       <div class="grid grid-cols-[auto_1fr] gap-2 items-end">
@@ -396,10 +396,12 @@
         </div>
       </div>
 
+      <p id="nb-r-soma" class="hidden text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2"></p>
       <p id="nb-r-msg" role="status" aria-live="polite" class="min-h-[1rem] text-xs text-slate-500"></p>
       <button id="nb-r-botao" onclick="confirmarReservaNotebook()" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-40 disabled:hover:bg-emerald-600">
         <span data-icone="salvar" data-classe="w-5 h-5"></span> <span id="nb-r-botao-texto">Reservar</span>
       </button>
+      <button id="nb-r-sair-edicao" type="button" onclick="nbSairDaEdicao()" class="hidden w-full text-sm font-semibold text-slate-600 hover:bg-slate-100 py-2.5 rounded-xl">Descartar alterações</button>
 
       <div class="border-t border-slate-100 pt-3 space-y-2">
         <h4 class="text-xs font-bold text-slate-900">Reservas deste dia</h4>
@@ -1294,19 +1296,37 @@
         return lerReservasLocal().reservas.filter(r => r.data >= desde);
       },
 
-      // Mesmas regras do gatilho conferir_reserva_notebook do schema
+      // Mesmas regras da função salvar_reserva_notebook do schema: cria (d.id vazio) ou
+      // edita; se o professor já tem reserva na mesma case, dia e turno, soma nela.
       async salvarReserva(d) {
-        if (d.data < hojeLocalISO()) throw new Error('esse dia já passou.');
+        const hoje = hojeLocalISO();
+        if (d.data < hoje) throw new Error('esse dia já passou.');
         const c = casesDoInventario(lerInventarioLocal().itens).find(x => x.nome === d.caseNome);
         if (!c) throw new Error(`a case "${d.caseNome}" não tem notebooks no inventário.`);
         const banco = lerReservasLocal();
-        const qtd = d.inteira ? c.quantidade : d.qtd;
-        const usados = banco.reservas
-          .filter(r => r.caseNome === d.caseNome && r.data === d.data && r.turno === d.turno)
-          .reduce((s, r) => s + r.qtd, 0);
-        if (usados + qtd > c.quantidade) throw new Error(`só há ${Math.max(0, c.quantidade - usados)} notebook(s) livre(s) na ${d.caseNome} nesse dia e turno.`);
-        banco.reservas.push({ id: String(banco.proximoId++), professorId: d.professorId, caseNome: d.caseNome, qtd, inteira: !!d.inteira, data: d.data, turno: d.turno });
+        const atual = d.id ? banco.reservas.find(r => r.id === d.id) : null;
+        if (d.id && !atual) throw new Error('a reserva não existe mais (alguém a cancelou).');
+        if (atual && atual.data < hoje) throw new Error('reservas de dias passados não podem ser alteradas.');
+        const mesmoTurno = (r) => r.caseNome === d.caseNome && r.data === d.data && r.turno === d.turno && r.id !== d.id;
+        const outra = banco.reservas.find(r => mesmoTurno(r) && r.professorId === d.professorId);
+        const inteira = !!d.inteira || !!outra?.inteira;
+        const qtd = inteira ? c.quantidade : d.qtd + (outra ? outra.qtd : 0);
+        const ocupados = banco.reservas.filter(r => mesmoTurno(r) && r !== outra).reduce((s, r) => s + r.qtd, 0);
+        if (ocupados + qtd > c.quantidade) throw new Error(`só há ${Math.max(0, c.quantidade - ocupados - (outra ? outra.qtd : 0))} notebook(s) livre(s) na ${d.caseNome} nesse dia e turno.`);
+        let id;
+        if (outra) {
+          Object.assign(outra, { qtd, inteira });
+          banco.reservas = banco.reservas.filter(r => r.id !== d.id);
+          id = outra.id;
+        } else if (atual) {
+          Object.assign(atual, { professorId: d.professorId, caseNome: d.caseNome, qtd, inteira, data: d.data, turno: d.turno });
+          id = atual.id;
+        } else {
+          id = String(banco.proximoId++);
+          banco.reservas.push({ id, professorId: d.professorId, caseNome: d.caseNome, qtd, inteira, data: d.data, turno: d.turno });
+        }
         localStorage.setItem(RESERVAS_KEY, JSON.stringify(banco));
+        return { id, unificada: !!outra };
       },
 
       async excluirReserva(id) {
@@ -1546,12 +1566,14 @@
         }
       },
 
-      // O banco confere se há notebooks livres (gatilho conferir_reserva_notebook)
+      // Cria (d.id vazio) ou edita. O banco confere se há notebooks livres e, se o professor
+      // já tem reserva na mesma case, dia e turno, soma nela (função salvar_reserva_notebook).
       async salvarReserva(d) {
-        checar(await sb.from('reservas_notebooks').insert({
-          professor_id: Number(d.professorId), case_nome: d.caseNome, quantidade: d.qtd,
-          case_inteira: !!d.inteira, data: d.data, turno: d.turno
+        const r = checar(await sb.rpc('salvar_reserva_notebook', {
+          p_id: d.id ? Number(d.id) : null, p_professor_id: Number(d.professorId), p_case_nome: d.caseNome,
+          p_quantidade: d.qtd, p_case_inteira: !!d.inteira, p_data: d.data, p_turno: d.turno
         }));
+        return { id: String(r.id), unificada: !!r.unificada };
       },
 
       async excluirReserva(id) {
@@ -3199,8 +3221,10 @@
          - notebook = item cuja descrição (ou categoria) começa com "Notebook";
          - case     = a Sala/Local do item (ex.: "Case 1");
          - total    = soma das quantidades desses itens na case.
-       Reserva uma quantidade ou a case inteira. O banco confere se há notebooks
-       livres (supabase/schema.sql, gatilho conferir_reserva_notebook).
+       Reserva uma quantidade ou a case inteira, e edita reservas de hoje em diante.
+       O banco confere se há notebooks livres e mantém uma reserva só por professor,
+       case, dia e turno, somando as quantidades (supabase/schema.sql, função
+       salvar_reserva_notebook).
        ========================================================================== */
 
     const TURNOS_NB = ['Manhã', 'Tarde', 'Noite'];
@@ -3215,7 +3239,8 @@
       assinado: false,  // tempo real já ligado
       calendario: null, // FullCalendar da tela
       range: null,      // { inicio, fim } visível no calendário (fim exclusivo)
-      form: { data: '', turno: 'Manhã', caseNome: '', qtd: 1, inteira: false }
+      // editandoId: reserva aberta para edição (vazio = reserva nova)
+      form: { data: '', turno: 'Manhã', caseNome: '', qtd: 1, inteira: false, editandoId: '' }
     };
 
     function ehNotebook(r) {
@@ -3238,8 +3263,10 @@
       return nb.reservas.filter(r => r.data === data && (!turno || r.turno === turno) && (!caseNome || r.caseNome === caseNome));
     }
 
-    function livresNaCase(c, data, turno) {
-      return Math.max(0, c.quantidade - reservasNotebook(data, turno, c.nome).reduce((s, r) => s + r.qtd, 0));
+    // ignorarId: a reserva em edição, cujos notebooks voltam a contar como livres
+    function livresNaCase(c, data, turno, ignorarId) {
+      return Math.max(0, c.quantidade - reservasNotebook(data, turno, c.nome)
+        .filter(r => r.id !== ignorarId).reduce((s, r) => s + r.qtd, 0));
     }
 
     function nomeDoProfessor(id) {
@@ -3451,7 +3478,8 @@
         turno: pre.turno || (TURNOS_NB.includes(pref.turno) ? pref.turno : turnoAgora()),
         caseNome: pre.caseNome || pref.caseNome || '',
         qtd: 1,
-        inteira: false
+        inteira: false,
+        editandoId: ''
       };
       const select = document.getElementById('nb-r-prof');
       select.innerHTML = '<option value="">Escolha o seu nome</option>' +
@@ -3472,9 +3500,39 @@
       return !document.getElementById('modal-nb-reserva').classList.contains('hidden');
     }
 
+    // Carrega uma reserva no formulário para mudar professor, dia, turno, case ou quantidade
+    function editarReservaNotebook(id) {
+      const r = nb.reservas.find(x => x.id === id);
+      if (!r) return;
+      if (r.data < hojeLocalISO()) return msgReserva('Reservas de dias passados não podem ser alteradas.', true);
+      nb.form = { data: r.data, turno: r.turno, caseNome: r.caseNome, qtd: r.qtd, inteira: r.inteira, editandoId: r.id };
+      document.getElementById('nb-r-prof').value = DB.getProfessor(r.professorId) ? r.professorId : '';
+      document.getElementById('nb-r-data').value = r.data;
+      msgReserva('');
+      desenharModalReserva();
+      document.getElementById('nb-r-titulo').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    function nbSairDaEdicao() {
+      Object.assign(nb.form, { editandoId: '', qtd: 1, inteira: false });
+      msgReserva('');
+      desenharModalReserva();
+    }
+
+    function nbProfessorMudou() {
+      guardarPrefNotebook();
+      msgReserva('');
+      desenharModalReserva();
+    }
+
     function desenharModalReserva() {
       if (!modalReservaAberto()) return;
       const f = nb.form;
+      // a reserva em edição foi cancelada (aqui ou em outro aparelho): volta para reserva nova
+      if (f.editandoId && !nb.reservas.some(r => r.id === f.editandoId)) Object.assign(f, { editandoId: '', qtd: 1, inteira: false });
+      const editando = !!f.editandoId;
+      document.getElementById('nb-r-titulo').textContent = editando ? 'Editar reserva' : 'Reservar notebooks';
+      document.getElementById('nb-r-sair-edicao').classList.toggle('hidden', !editando);
       const passado = f.data < hojeLocalISO();
       const feriado = DB.getFeriado(f.data);
       document.getElementById('nb-r-dia-extenso').textContent = dataPorExtenso(f.data) + (feriado ? ' · Feriado: ' + feriado : '');
@@ -3484,7 +3542,7 @@
           class="flex-1 py-2.5 rounded-lg text-sm font-semibold border ${t === f.turno ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${t}</button>`).join('');
 
       // Case escolhida sem notebook livre (ou que sumiu do inventário): passa para a primeira com vaga
-      const livresDe = (c) => livresNaCase(c, f.data, f.turno);
+      const livresDe = (c) => livresNaCase(c, f.data, f.turno, f.editandoId);
       let c = nb.cases.find(x => x.nome === f.caseNome);
       if (!c || !livresDe(c)) {
         c = nb.cases.find(x => livresDe(x) > 0) || c;
@@ -3522,11 +3580,24 @@
 
       const botao = document.getElementById('nb-r-botao');
       botao.disabled = passado || !c || !livres;
+      const verbo = editando ? 'Salvar:' : 'Reservar';
       document.getElementById('nb-r-botao-texto').textContent = passado ? 'Esse dia já passou'
-        : !c ? 'Reservar'
+        : !c ? (editando ? 'Salvar alterações' : 'Reservar')
         : !livres ? 'Sem notebooks livres neste turno'
-        : f.inteira ? `Reservar a ${c.nome} inteira`
-        : `Reservar ${plural(f.qtd, 'notebook', 'notebooks')} da ${c.nome}`;
+        : f.inteira ? `${verbo} a ${c.nome} inteira`
+        : `${verbo} ${plural(f.qtd, 'notebook', 'notebooks')} da ${c.nome}`;
+
+      // O professor já tem reserva nessa case, dia e turno: avisa que as duas viram uma só
+      const professorId = document.getElementById('nb-r-prof').value;
+      const outra = c && professorId && nb.reservas.find(r => r.professorId === professorId && r.caseNome === c.nome
+        && r.data === f.data && r.turno === f.turno && r.id !== f.editandoId);
+      const soma = document.getElementById('nb-r-soma');
+      soma.classList.toggle('hidden', !outra || passado);
+      if (outra) {
+        const total = f.inteira || outra.inteira ? c.quantidade : outra.qtd + f.qtd;
+        soma.textContent = `${nomeDoProfessor(professorId)} já tem ${plural(outra.qtd, 'notebook', 'notebooks')} da ${c.nome} neste turno. `
+          + `As reservas serão unificadas em uma só, com ${plural(total, 'notebook', 'notebooks')}.`;
+      }
 
       // Reservas do dia, por turno, com o nome de cada professor
       const doDia = nb.reservas.filter(r => r.data === f.data);
@@ -3541,12 +3612,16 @@
               <div>
                 <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">${t}</p>
                 <div class="divide-y divide-slate-100">${doTurno.map(r => `
-                  <div class="py-1.5 flex items-center justify-between gap-2">
+                  <div class="py-1.5 flex items-center justify-between gap-2 ${r.id === f.editandoId ? 'bg-amber-50 -mx-2 px-2 rounded-lg' : ''}">
                     <span class="min-w-0 text-sm">
                       <span class="font-semibold text-slate-900">${esc(nomeDoProfessor(r.professorId))}</span>
                       <span class="text-slate-500">· ${esc(descricaoReserva(r))}</span>
+                      ${r.id === f.editandoId ? '<span class="text-[11px] font-semibold text-amber-700">· editando</span>' : ''}
                     </span>
-                    ${podeCancelar ? `<button onclick="cancelarReservaNotebook('${esc(r.id)}')" class="shrink-0 text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg">Cancelar</button>` : ''}
+                    <span class="shrink-0 flex items-center">
+                      ${!passado && r.id !== f.editandoId ? `<button onclick="editarReservaNotebook('${esc(r.id)}')" class="text-xs font-semibold text-slate-700 hover:bg-slate-100 px-2 py-1 rounded-lg">Editar</button>` : ''}
+                      ${podeCancelar ? `<button onclick="cancelarReservaNotebook('${esc(r.id)}')" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg">Cancelar</button>` : ''}
+                    </span>
                   </div>`).join('')}
                 </div>
               </div>`;
@@ -3603,22 +3678,29 @@
       if (!c) return msgReserva('Escolha a case.', true);
       if (f.data < hojeLocalISO()) return msgReserva('Esse dia já passou.', true);
       const qtd = f.inteira ? c.quantidade : f.qtd;
-      if (qtd > livresNaCase(c, f.data, f.turno)) return msgReserva('Não há notebooks livres suficientes nessa case.', true);
+      if (qtd > livresNaCase(c, f.data, f.turno, f.editandoId)) return msgReserva('Não há notebooks livres suficientes nessa case.', true);
 
+      const editando = !!f.editandoId;
       const botao = document.getElementById('nb-r-botao');
       botao.disabled = true;
       guardarPrefNotebook();
-      let mensagem, erro = false;
+      let mensagem, erro = false, salva = null;
       try {
-        await Repo.salvarReserva({ professorId, caseNome: c.nome, qtd, inteira: f.inteira, data: f.data, turno: f.turno });
-        mensagem = `Reservado: ${descricaoReserva({ caseNome: c.nome, qtd, inteira: f.inteira })}, ${f.turno.toLowerCase()}, para ${nomeDoProfessor(professorId)}.`;
-        nb.form.qtd = 1;
-        nb.form.inteira = false;
+        salva = await Repo.salvarReserva({ id: f.editandoId || null, professorId, caseNome: c.nome, qtd, inteira: f.inteira, data: f.data, turno: f.turno });
+        Object.assign(nb.form, { qtd: 1, inteira: false, editandoId: '' });
       } catch (e) {
-        mensagem = 'Não foi possível reservar: ' + e.message;
+        mensagem = (editando ? 'Não foi possível salvar: ' : 'Não foi possível reservar: ') + e.message;
         erro = true;
       }
       await recarregarNotebooks(); // mostra a reserva nova (ou o que outra pessoa reservou antes)
+      if (salva) {
+        // descreve a reserva como ficou no banco (com a soma, se foi unificada)
+        const r = nb.reservas.find(x => x.id === salva.id) || { caseNome: c.nome, qtd, inteira: f.inteira };
+        const detalhe = `${descricaoReserva(r)}, ${f.turno.toLowerCase()}, para ${nomeDoProfessor(professorId)}.`;
+        mensagem = salva.unificada ? `Reservas unificadas: ${detalhe}`
+          : editando ? `Reserva alterada: ${detalhe}`
+          : `Reservado: ${detalhe}`;
+      }
       msgReserva(mensagem, erro);
     }
 
@@ -3629,6 +3711,7 @@
       if (!await confirmar(`Cancelar a reserva de ${nomeDoProfessor(r.professorId)}?\n${descricaoReserva(r)} · ${r.turno} · ${dia}/${mes}`)) return;
       try {
         await Repo.excluirReserva(id);
+        if (nb.form.editandoId === id) Object.assign(nb.form, { editandoId: '', qtd: 1, inteira: false });
         await recarregarNotebooks();
         msgReserva('Reserva cancelada.');
       } catch (e) {

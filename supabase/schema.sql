@@ -335,7 +335,8 @@ create policy "inventario_categorias: acesso" on public.inventario_categorias fo
 --   total    = soma das quantidades desses itens na case.
 -- Qualquer pessoa com o link reserva (escolhe o nome na lista de professores) e
 -- cancela reservas de hoje em diante; reservas de dias passados só administradoras
--- removem. O gatilho abaixo impede reservar mais notebooks do que a case tem.
+-- removem. Reservar e editar passam pela função salvar_reserva_notebook, que
+-- impede reservar mais notebooks do que a case tem e junta as reservas repetidas.
 -- -----------------------------------------------------------------------------
 create table if not exists public.reservas_notebooks (
   id            bigint generated always as identity primary key,
@@ -380,63 +381,156 @@ $$;
 revoke all on function public.cases_notebooks() from public;
 grant execute on function public.cases_notebooks() to anon, authenticated;
 
--- Confere cada reserva nova: dia não passado, case existente e notebooks livres.
--- A trava (advisory lock) faz duas reservas simultâneas da mesma case/dia/turno
--- serem conferidas uma depois da outra.
-create or replace function public.conferir_reserva_notebook()
-returns trigger
+-- Uma reserva só por professor, case, dia e turno: se a pessoa reservar de novo
+-- (ou editar uma reserva para cair onde já tem outra), as quantidades se somam.
+-- Primeiro junta as repetidas que já existam (na de id menor), depois trava no índice.
+with grupos as (
+  select min(id) as manter, sum(quantidade)::integer as total, bool_or(case_inteira) as inteira,
+         professor_id, case_nome, data, turno
+  from public.reservas_notebooks
+  group by professor_id, case_nome, data, turno
+  having count(*) > 1
+), somadas as (
+  update public.reservas_notebooks r
+  set quantidade = g.total, case_inteira = g.inteira
+  from grupos g
+  where r.id = g.manter
+  returning r.id
+)
+delete from public.reservas_notebooks r
+using grupos g
+where r.professor_id = g.professor_id and r.case_nome = g.case_nome
+  and r.data = g.data and r.turno = g.turno and r.id <> g.manter;
+
+create unique index if not exists reservas_notebooks_unica_idx
+  on public.reservas_notebooks (professor_id, case_nome, data, turno);
+
+-- Cria (p_id nulo) ou edita (p_id = a reserva) uma reserva, conferindo: dia não
+-- passado, case existente e notebooks livres. Se o professor já tem reserva na
+-- mesma case, dia e turno, soma nela em vez de criar outra (e, na edição, apaga a
+-- que foi editada). A trava (advisory lock) faz duas gravações simultâneas da
+-- mesma case/dia/turno serem conferidas uma depois da outra.
+-- Devolve { id: reserva que ficou, unificada: true se somou numa que já existia }.
+drop trigger if exists reservas_notebooks_conferir on public.reservas_notebooks;
+drop function if exists public.conferir_reserva_notebook();
+
+create or replace function public.salvar_reserva_notebook(
+  p_id           bigint,
+  p_professor_id bigint,
+  p_case_nome    text,
+  p_quantidade   integer,
+  p_case_inteira boolean,
+  p_data         date,
+  p_turno        text
+)
+returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  hoje       date := (now() at time zone 'America/Sao_Paulo')::date;
+  atual      public.reservas_notebooks;
+  outra      public.reservas_notebooks;
+  tem_outra  boolean;
   capacidade bigint;
-  reservado  bigint;
+  ocupados   bigint;
+  qtd        integer;
+  inteira    boolean := coalesce(p_case_inteira, false);
+  novo_id    bigint;
 begin
-  new.case_nome := btrim(new.case_nome);
-  if new.data < (now() at time zone 'America/Sao_Paulo')::date then
+  p_case_nome := btrim(coalesce(p_case_nome, ''));
+  if p_turno is null or p_turno not in ('Manhã', 'Tarde', 'Noite') then
+    raise exception 'Turno inválido.';
+  end if;
+  if p_data is null or p_data < hoje then
     raise exception 'Esse dia já passou.';
   end if;
+  if not exists (select 1 from public.professores p where p.id = p_professor_id) then
+    raise exception 'Professor não encontrado.';
+  end if;
 
-  perform pg_advisory_xact_lock(hashtext(new.case_nome || '|' || new.data::text || '|' || new.turno));
+  if p_id is not null then
+    select * into atual from public.reservas_notebooks r where r.id = p_id for update;
+    if not found then
+      raise exception 'A reserva não existe mais (alguém a cancelou).';
+    end if;
+    if atual.data < hoje then
+      raise exception 'Reservas de dias passados não podem ser alteradas.';
+    end if;
+  end if;
 
-  select c.quantidade into capacidade from public.cases_notebooks() c where c.case_nome = new.case_nome;
+  perform pg_advisory_xact_lock(hashtext(p_case_nome || '|' || p_data::text || '|' || p_turno));
+
+  select c.quantidade into capacidade from public.cases_notebooks() c where c.case_nome = p_case_nome;
   if capacidade is null then
-    raise exception 'A case "%" não tem notebooks no inventário.', new.case_nome;
-  end if;
-  if new.case_inteira then
-    new.quantidade := capacidade;
+    raise exception 'A case "%" não tem notebooks no inventário.', p_case_nome;
   end if;
 
-  select coalesce(sum(r.quantidade), 0) into reservado
+  -- outra reserva do mesmo professor na mesma case, dia e turno
+  select * into outra from public.reservas_notebooks r
+  where r.professor_id = p_professor_id and r.case_nome = p_case_nome
+    and r.data = p_data and r.turno = p_turno and r.id is distinct from p_id
+  for update;
+  tem_outra := found;
+
+  qtd := case when inteira then capacidade else p_quantidade end;
+  if qtd is null or qtd < 1 then
+    raise exception 'Quantidade inválida.';
+  end if;
+  if tem_outra then
+    inteira := inteira or outra.case_inteira;
+    qtd := case when inteira then capacidade else qtd + outra.quantidade end;
+  end if;
+
+  -- o que os outros professores já reservaram nessa case, dia e turno
+  select coalesce(sum(r.quantidade), 0) into ocupados
   from public.reservas_notebooks r
-  where r.case_nome = new.case_nome and r.data = new.data and r.turno = new.turno;
+  where r.case_nome = p_case_nome and r.data = p_data and r.turno = p_turno
+    and r.id is distinct from p_id and r.id is distinct from outra.id;
 
-  if reservado + new.quantidade > capacidade then
-    raise exception 'Só há % notebook(s) livre(s) na % nesse dia e turno.', greatest(capacidade - reservado, 0), new.case_nome;
+  if ocupados + qtd > capacidade then
+    raise exception 'Só há % notebook(s) livre(s) na % nesse dia e turno.',
+      greatest(capacidade - ocupados - coalesce(outra.quantidade, 0), 0), p_case_nome;
   end if;
-  return new;
+
+  if tem_outra then
+    update public.reservas_notebooks set quantidade = qtd, case_inteira = inteira where id = outra.id;
+    if p_id is not null then
+      delete from public.reservas_notebooks where id = p_id;
+    end if;
+    novo_id := outra.id;
+  elsif p_id is not null then
+    update public.reservas_notebooks
+    set professor_id = p_professor_id, case_nome = p_case_nome, quantidade = qtd,
+        case_inteira = inteira, data = p_data, turno = p_turno
+    where id = p_id;
+    novo_id := p_id;
+  else
+    insert into public.reservas_notebooks (professor_id, case_nome, quantidade, case_inteira, data, turno)
+    values (p_professor_id, p_case_nome, qtd, inteira, p_data, p_turno)
+    returning id into novo_id;
+  end if;
+
+  return jsonb_build_object('id', novo_id, 'unificada', tem_outra);
 end;
 $$;
 
-drop trigger if exists reservas_notebooks_conferir on public.reservas_notebooks;
-create trigger reservas_notebooks_conferir
-  before insert on public.reservas_notebooks
-  for each row execute function public.conferir_reserva_notebook();
+revoke all on function public.salvar_reserva_notebook(bigint, bigint, text, integer, boolean, date, text) from public;
+grant execute on function public.salvar_reserva_notebook(bigint, bigint, text, integer, boolean, date, text) to anon, authenticated;
 
 alter table public.reservas_notebooks enable row level security;
 
--- sem update: para mudar, cancela e reserva de novo (o gatilho só confere inclusões)
-grant select, insert, delete on public.reservas_notebooks to anon, authenticated;
-revoke update on public.reservas_notebooks from anon, authenticated;
+-- Criar e editar só pela função salvar_reserva_notebook (que confere e unifica);
+-- direto na tabela, só leitura e cancelamento.
+grant select, delete on public.reservas_notebooks to anon, authenticated;
+revoke insert, update on public.reservas_notebooks from anon, authenticated;
 grant usage, select on sequence public.reservas_notebooks_id_seq to anon, authenticated;
 
 drop policy if exists "reservas_notebooks: leitura"      on public.reservas_notebooks;
 drop policy if exists "reservas_notebooks: inclusão"     on public.reservas_notebooks;
 drop policy if exists "reservas_notebooks: cancelamento" on public.reservas_notebooks;
 create policy "reservas_notebooks: leitura"  on public.reservas_notebooks for select to anon, authenticated using (true);
-create policy "reservas_notebooks: inclusão" on public.reservas_notebooks for insert to anon, authenticated
-  with check (quantidade >= 1);
 create policy "reservas_notebooks: cancelamento" on public.reservas_notebooks for delete to anon, authenticated
   using (data >= (now() at time zone 'America/Sao_Paulo')::date or public.eh_admin());
 
