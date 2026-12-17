@@ -24,6 +24,7 @@
 --   inventario_salas       — salas/locais cadastrados no inventário
 --   inventario_categorias  — categorias por tipo (Equipamento/Ferramenta, Consumo)
 --   reservas_notebooks     — reservas de notebooks das cases, por dia e turno
+--   solicitacoes_materiais — pedidos de material dos professores (e _itens: os materiais)
 -- =============================================================================
 
 
@@ -536,6 +537,157 @@ create policy "reservas_notebooks: cancelamento" on public.reservas_notebooks fo
 
 
 -- -----------------------------------------------------------------------------
+-- SOLICITAÇÃO DE MATERIAIS
+-- Qualquer pessoa com o link pede materiais (escolhe o nome na lista de
+-- professores). Cada pedido tem um ou mais itens: um material do Inventário ou
+-- digitado, e a quantidade. Não há andamento (status) nem baixa no estoque.
+-- Quem pediu cancela no mesmo dia; depois disso, só administradoras excluem.
+-- -----------------------------------------------------------------------------
+create table if not exists public.solicitacoes_materiais (
+  id            bigint generated always as identity primary key,
+  -- professor excluído: os pedidos dele são apagados junto
+  professor_id  bigint      not null references public.professores (id) on delete cascade,
+  data_uso      date,
+  turma         text,
+  observacao    text,
+  criado_em     timestamptz not null default now()
+);
+
+create table if not exists public.solicitacoes_materiais_itens (
+  id              bigint generated always as identity primary key,
+  solicitacao_id  bigint  not null references public.solicitacoes_materiais (id) on delete cascade,
+  material        text    not null,
+  quantidade      integer not null,
+
+  constraint solicitacoes_itens_material_preenchido check (length(btrim(material)) between 1 and 200),
+  constraint solicitacoes_itens_quantidade_valida check (quantidade between 1 and 100000)
+);
+
+-- Categoria de cada item: Material ou Software. Software diz também se é homologado e se
+-- precisa de instalação (os dois obrigatórios); material não usa esses campos.
+alter table public.solicitacoes_materiais_itens add column if not exists categoria          text not null default 'Material';
+alter table public.solicitacoes_materiais_itens add column if not exists homologado         boolean;
+alter table public.solicitacoes_materiais_itens add column if not exists precisa_instalacao boolean;
+alter table public.solicitacoes_materiais_itens drop constraint if exists solicitacoes_itens_categoria_valida;
+alter table public.solicitacoes_materiais_itens add constraint solicitacoes_itens_categoria_valida check (
+  (categoria = 'Material' and homologado is null and precisa_instalacao is null)
+  or (categoria = 'Software' and homologado is not null and precisa_instalacao is not null)
+);
+
+comment on table  public.solicitacoes_materiais          is 'Pedidos de material feitos pelos professores.';
+comment on column public.solicitacoes_materiais.data_uso is 'Para quando o material é necessário (opcional).';
+comment on column public.solicitacoes_materiais.turma    is 'Turma ou finalidade (opcional), como texto.';
+comment on table  public.solicitacoes_materiais_itens    is 'Itens de cada pedido de material.';
+comment on column public.solicitacoes_materiais_itens.categoria          is 'Material ou Software.';
+comment on column public.solicitacoes_materiais_itens.homologado         is 'Software: se é homologado (só para Software).';
+comment on column public.solicitacoes_materiais_itens.precisa_instalacao is 'Software: se precisa de instalação (só para Software).';
+
+create index if not exists solicitacoes_materiais_criado_idx on public.solicitacoes_materiais (criado_em);
+create index if not exists solicitacoes_materiais_professor_idx on public.solicitacoes_materiais (professor_id);
+create index if not exists solicitacoes_materiais_itens_pedido_idx on public.solicitacoes_materiais_itens (solicitacao_id);
+
+-- Nomes dos materiais do Inventário, para sugerir no pedido. Roda com as permissões
+-- do dono para quem não entrou na conta ver só os nomes (sem local, quantidade ou patrimônio).
+create or replace function public.materiais_inventario()
+returns table (material text, tipo text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select distinct on (lower(btrim(i.item))) btrim(i.item), coalesce(i.tipo, '')
+  from public.inventario i
+  where btrim(i.item) <> ''
+  order by lower(btrim(i.item)), i.tipo;
+$$;
+
+revoke all on function public.materiais_inventario() from public;
+grant execute on function public.materiais_inventario() to anon, authenticated;
+
+-- Grava o pedido e os itens de uma vez. p_itens = [{ "material": "...", "quantidade": 2,
+--   "categoria": "Material" | "Software", "homologado": true/false, "precisa_instalacao": true/false }, ...]
+-- (homologado e precisa_instalacao só para Software, e aí são obrigatórios).
+-- Devolve o id do pedido.
+create or replace function public.criar_solicitacao_materiais(
+  p_professor_id bigint,
+  p_data_uso     date,
+  p_turma        text,
+  p_observacao   text,
+  p_itens        jsonb
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  novo_id bigint;
+  item    jsonb;
+begin
+  if not exists (select 1 from public.professores p where p.id = p_professor_id) then
+    raise exception 'Professor não encontrado.';
+  end if;
+  if p_itens is null or jsonb_typeof(p_itens) <> 'array' or jsonb_array_length(p_itens) = 0 then
+    raise exception 'Inclua pelo menos um material.';
+  end if;
+  if jsonb_array_length(p_itens) > 50 then
+    raise exception 'No máximo 50 materiais por pedido.';
+  end if;
+  if p_data_uso is not null and p_data_uso < (now() at time zone 'America/Sao_Paulo')::date then
+    raise exception 'A data de uso já passou.';
+  end if;
+
+  insert into public.solicitacoes_materiais (professor_id, data_uso, turma, observacao)
+  values (p_professor_id, p_data_uso,
+          nullif(left(btrim(coalesce(p_turma, '')), 120), ''),
+          nullif(left(btrim(coalesce(p_observacao, '')), 1000), ''))
+  returning id into novo_id;
+
+  for item in select * from jsonb_array_elements(p_itens) loop
+    if coalesce(item ->> 'categoria', 'Material') not in ('Material', 'Software') then
+      raise exception 'Categoria inválida: %.', item ->> 'categoria';
+    end if;
+    if item ->> 'categoria' = 'Software'
+       and (jsonb_typeof(item -> 'homologado') is distinct from 'boolean'
+            or jsonb_typeof(item -> 'precisa_instalacao') is distinct from 'boolean') then
+      raise exception 'Para o software "%", informe se é homologado e se precisa de instalação.', btrim(item ->> 'material');
+    end if;
+    insert into public.solicitacoes_materiais_itens (solicitacao_id, material, quantidade, categoria, homologado, precisa_instalacao)
+    values (
+      novo_id, btrim(item ->> 'material'), (item ->> 'quantidade')::integer,
+      coalesce(item ->> 'categoria', 'Material'),
+      case when item ->> 'categoria' = 'Software' then (item ->> 'homologado')::boolean end,
+      case when item ->> 'categoria' = 'Software' then (item ->> 'precisa_instalacao')::boolean end
+    );
+  end loop;
+
+  return novo_id;
+end;
+$$;
+
+revoke all on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb) from public;
+grant execute on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb) to anon, authenticated;
+
+alter table public.solicitacoes_materiais       enable row level security;
+alter table public.solicitacoes_materiais_itens enable row level security;
+
+-- Criar só pela função acima; direto nas tabelas, leitura e cancelamento
+-- (os itens saem junto com o pedido).
+grant select, delete on public.solicitacoes_materiais to anon, authenticated;
+grant select on public.solicitacoes_materiais_itens to anon, authenticated;
+revoke insert, update on public.solicitacoes_materiais from anon, authenticated;
+revoke insert, update, delete on public.solicitacoes_materiais_itens from anon, authenticated;
+
+drop policy if exists "solicitacoes_materiais: leitura"      on public.solicitacoes_materiais;
+drop policy if exists "solicitacoes_materiais: cancelamento" on public.solicitacoes_materiais;
+drop policy if exists "solicitacoes_materiais_itens: leitura" on public.solicitacoes_materiais_itens;
+create policy "solicitacoes_materiais: leitura" on public.solicitacoes_materiais for select to anon, authenticated using (true);
+create policy "solicitacoes_materiais: cancelamento" on public.solicitacoes_materiais for delete to anon, authenticated
+  using ((criado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date or public.eh_admin());
+create policy "solicitacoes_materiais_itens: leitura" on public.solicitacoes_materiais_itens for select to anon, authenticated using (true);
+
+
+-- -----------------------------------------------------------------------------
 -- TEMPO REAL
 -- Quando alguém altera uma tabela, as outras telas abertas se atualizam sozinhas.
 -- -----------------------------------------------------------------------------
@@ -547,7 +699,7 @@ begin
     create publication supabase_realtime;
   end if;
 
-  foreach tabela in array array['professores', 'turmas', 'ausencias', 'inventario', 'inventario_salas', 'inventario_categorias', 'reservas_notebooks'] loop
+  foreach tabela in array array['professores', 'turmas', 'ausencias', 'inventario', 'inventario_salas', 'inventario_categorias', 'reservas_notebooks', 'solicitacoes_materiais', 'solicitacoes_materiais_itens'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tabela

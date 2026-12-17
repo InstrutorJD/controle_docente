@@ -108,6 +108,9 @@
         <button onclick="acaoMenu(() => mostrarTela('notebooks'))" data-tela="notebooks" class="item-menu">
           <span data-icone="notebook" data-classe="w-[18px] h-[18px]"></span> Notebooks
         </button>
+        <button onclick="acaoMenu(() => mostrarTela('materiais'))" data-tela="materiais" class="item-menu">
+          <span data-icone="materiais" data-classe="w-[18px] h-[18px]"></span> Solicitação de Materiais
+        </button>
         <button onclick="acaoMenu(() => mostrarTela('inventario'))" data-tela="inventario" class="item-menu so-logado">
           <span data-icone="inventario" data-classe="w-[18px] h-[18px]"></span> Inventário
         </button>
@@ -359,6 +362,41 @@
   </div>
   </div>
 
+  <!-- TELA: SOLICITAÇÃO DE MATERIAIS (aberta a quem tem o link) -->
+  <div id="tela-materiais" class="hidden">
+  <div class="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight text-slate-900">Solicitação de Materiais</h1>
+        <p class="text-xs text-slate-500">Peça os materiais que vai usar. Quem pediu pode cancelar no mesmo dia.</p>
+      </div>
+      <button onclick="abrirSolicitacaoMateriais()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition">
+        <span data-icone="mais" data-classe="w-4 h-4"></span> Nova solicitação
+      </button>
+    </div>
+
+    <main class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-end gap-2">
+        <div class="flex-1 min-w-[10rem]">
+          <label for="mat-filtro-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
+          <select id="mat-filtro-prof" onchange="desenharSolicitacoes()" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+        </div>
+        <div class="flex-1 min-w-[10rem]">
+          <label for="mat-filtro-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Material ou turma</label>
+          <input id="mat-filtro-texto" type="search" oninput="desenharSolicitacoes()" placeholder="Buscar..." class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <button onclick="baixarPlanilhaSolicitacoes()" class="flex items-center gap-2 border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg">
+          <span data-icone="baixar" data-classe="w-4 h-4"></span> Planilha
+        </button>
+      </div>
+      <p id="mat-resumo" class="text-xs text-slate-500"></p>
+      <div id="mat-lista" class="space-y-3"></div>
+    </main>
+
+  </div>
+  </div>
+
   <!-- MODAL: RESERVAR NOTEBOOKS -->
   <div id="modal-nb-reserva" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50" onclick="if (event.target === this) fecharModal('modal-nb-reserva')">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
@@ -412,6 +450,55 @@
         <h4 class="text-xs font-bold text-slate-900">Reservas deste dia</h4>
         <div id="nb-r-dia" class="space-y-2"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA SOLICITAÇÃO DE MATERIAIS -->
+  <div id="modal-materiais" class="fixed inset-0 bg-slate-900/20 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50" onclick="if (event.target === this) fecharModal('modal-materiais')">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[95vh] overflow-y-auto">
+      <div class="flex justify-between items-start gap-2">
+        <h3 class="text-sm font-bold text-slate-900">Nova solicitação de materiais</h3>
+        <button onclick="fecharModal('modal-materiais')" class="botao-icone w-8 h-8 -mr-1 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100" aria-label="Fechar"><span data-icone="fechar" data-classe="w-4 h-4"></span></button>
+      </div>
+
+      <div>
+        <label for="mat-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
+        <select id="mat-prof" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div>
+          <label for="mat-data" class="text-[11px] text-slate-500 font-medium block mb-1">Para quando (opcional)</label>
+          <input id="mat-data" type="date" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+          <label for="mat-turma" class="text-[11px] text-slate-500 font-medium block mb-1">Turma ou finalidade (opcional)</label>
+          <input id="mat-turma" list="mat-turmas" maxlength="120" placeholder="Ex.: 1º A Informática" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+          <datalist id="mat-turmas"></datalist>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] text-slate-500 font-medium">Itens</span>
+          <span class="text-[11px] text-slate-400">Material: da lista do Inventário ou digitado</span>
+        </div>
+        <div id="mat-itens" class="space-y-2"></div>
+        <datalist id="mat-sugestoes"></datalist>
+        <button type="button" onclick="adicionarLinhaMaterial(true)" class="w-full flex items-center justify-center gap-2 border border-dashed border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-semibold py-2.5 rounded-xl">
+          <span data-icone="mais" data-classe="w-4 h-4"></span> Adicionar item
+        </button>
+      </div>
+
+      <div>
+        <label for="mat-obs" class="text-[11px] text-slate-500 font-medium block mb-1">Observação (opcional)</label>
+        <textarea id="mat-obs" rows="2" maxlength="1000" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+      </div>
+
+      <p id="mat-msg" role="status" aria-live="polite" class="min-h-[1rem] text-xs"></p>
+      <button id="mat-botao" onclick="enviarSolicitacaoMateriais()" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold py-3.5 rounded-xl shadow-sm transition disabled:opacity-40">
+        <span data-icone="salvar" data-classe="w-5 h-5"></span> Enviar solicitação
+      </button>
     </div>
   </div>
 
@@ -930,6 +1017,7 @@
       microfone: '<rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
       salvar: '<path d="M20 6 9 17l-5-5"/>',
       importar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+      materiais: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
       notebook: '<rect width="18" height="12" x="3" y="4" rx="2"/><path d="M2 20h20"/>',
       expandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
       colunas: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M15 3v18"/>',
@@ -988,7 +1076,7 @@
     let telaDepoisDoLogin = null; // tela pedida antes de entrar na conta
 
     // A tela aberta fica no endereço (#inventario), para continuar nela ao atualizar a página
-    const TELAS = ['escala', 'inventario', 'notebooks'];
+    const TELAS = ['escala', 'inventario', 'notebooks', 'materiais'];
     function telaDoEndereco() {
       const nome = decodeURIComponent(location.hash.slice(1));
       return TELAS.includes(nome) ? nome : 'escala';
@@ -1025,6 +1113,8 @@
         if (calendar) calendar.updateSize(); // o calendário não mede tamanho enquanto escondido
       } else if (nome === 'inventario') {
         abrirInventario();
+      } else if (nome === 'materiais') {
+        abrirMateriais();
       } else {
         abrirNotebooks();
       }
@@ -1184,6 +1274,10 @@
         const reservas = lerReservasLocal();
         reservas.reservas = reservas.reservas.filter(r => r.professorId !== id);
         localStorage.setItem(RESERVAS_KEY, JSON.stringify(reservas));
+        // e os pedidos de material dele
+        const pedidos = lerSolicitacoesLocal();
+        pedidos.pedidos = pedidos.pedidos.filter(p => p.professorId !== id);
+        localStorage.setItem(SOLICITACOES_KEY, JSON.stringify(pedidos));
       },
 
       async salvarTurma(dados) {
@@ -1338,8 +1432,52 @@
         const banco = lerReservasLocal();
         banco.reservas = banco.reservas.filter(r => r.id !== id);
         localStorage.setItem(RESERVAS_KEY, JSON.stringify(banco));
+      },
+
+      // Solicitação de materiais: os nomes saem do inventário deste navegador; os pedidos, de SOLICITACOES_KEY
+      async materiaisInventario() {
+        return materiaisDoInventario(lerInventarioLocal().itens);
+      },
+
+      async listarSolicitacoes(desde) {
+        return lerSolicitacoesLocal().pedidos.filter(p => p.criadoEm >= desde);
+      },
+
+      // Mesmas regras da função criar_solicitacao_materiais do schema
+      async criarSolicitacao(d) {
+        if (!d.itens.length) throw new Error('inclua pelo menos um material.');
+        if (d.dataUso && d.dataUso < hojeLocalISO()) throw new Error('a data de uso já passou.');
+        const banco = lerSolicitacoesLocal();
+        const id = String(banco.proximoId++);
+        banco.pedidos.push({
+          id, professorId: d.professorId, dataUso: d.dataUso || '', turma: d.turma || '', obs: d.obs || '',
+          criadoEm: new Date().toISOString(), itens: d.itens.map(i => ({
+            material: i.material.trim(), qtd: i.qtd, categoria: i.categoria || 'Material',
+            homologado: i.categoria === 'Software' ? !!i.homologado : null,
+            precisaInstalacao: i.categoria === 'Software' ? !!i.precisaInstalacao : null
+          }))
+        });
+        localStorage.setItem(SOLICITACOES_KEY, JSON.stringify(banco));
+        return id;
+      },
+
+      async excluirSolicitacao(id) {
+        const banco = lerSolicitacoesLocal();
+        banco.pedidos = banco.pedidos.filter(p => p.id !== id);
+        localStorage.setItem(SOLICITACOES_KEY, JSON.stringify(banco));
       }
     };
+
+    const SOLICITACOES_KEY = 'escala-docente:solicitacoes-materiais';
+
+    function lerSolicitacoesLocal() {
+      try {
+        const dados = JSON.parse(localStorage.getItem(SOLICITACOES_KEY)) || {};
+        return { pedidos: Array.isArray(dados.pedidos) ? dados.pedidos : [], proximoId: dados.proximoId || 1 };
+      } catch (e) {
+        return { pedidos: [], proximoId: 1 };
+      }
+    }
 
     const RESERVAS_KEY = 'escala-docente:reservas-notebooks';
 
@@ -1408,6 +1546,14 @@
       reserva: (r) => ({
         id: String(r.id), professorId: String(r.professor_id), caseNome: r.case_nome,
         qtd: r.quantidade, inteira: !!r.case_inteira, data: r.data, turno: r.turno
+      }),
+      solicitacao: (r) => ({
+        id: String(r.id), professorId: String(r.professor_id), dataUso: r.data_uso || '', turma: r.turma || '',
+        obs: r.observacao || '', criadoEm: r.criado_em,
+        itens: (r.solicitacoes_materiais_itens || []).slice().sort((a, b) => a.id - b.id).map(i => ({
+          material: i.material, qtd: i.quantidade, categoria: i.categoria || 'Material',
+          homologado: i.homologado ?? null, precisaInstalacao: i.precisa_instalacao ?? null
+        }))
       })
     };
 
@@ -1584,6 +1730,49 @@
       async excluirReserva(id) {
         const apagadas = checar(await sb.from('reservas_notebooks').delete().eq('id', id).select('id'));
         if (!apagadas.length) throw new Error('a reserva não pôde ser cancelada (o dia já passou ou ela já foi removida).');
+      },
+
+      // Solicitação de materiais: nomes dos materiais do inventário por uma função do banco
+      // (materiais_inventario), sem abrir o inventário para quem não entrou.
+      async materiaisInventario() {
+        return checar(await sb.rpc('materiais_inventario')).map(r => ({ nome: r.material, tipo: r.tipo || '' }));
+      },
+
+      async listarSolicitacoes(desde) {
+        const lista = [];
+        for (let de = 0; ; de += 1000) {
+          const pagina = checar(await sb.from('solicitacoes_materiais')
+            .select('*, solicitacoes_materiais_itens(id, material, quantidade, categoria, homologado, precisa_instalacao)')
+            .gte('criado_em', desde).order('id').range(de, de + 999));
+          lista.push(...pagina.map(doBanco.solicitacao));
+          if (pagina.length < 1000) return lista;
+        }
+      },
+
+      // O banco grava o pedido e os itens de uma vez (função criar_solicitacao_materiais)
+      async criarSolicitacao(d) {
+        const id = checar(await sb.rpc('criar_solicitacao_materiais', {
+          p_professor_id: Number(d.professorId), p_data_uso: d.dataUso || null, p_turma: d.turma || null,
+          p_observacao: d.obs || null,
+          p_itens: d.itens.map(i => i.categoria === 'Software'
+            ? { material: i.material, quantidade: i.qtd, categoria: 'Software', homologado: !!i.homologado, precisa_instalacao: !!i.precisaInstalacao }
+            : { material: i.material, quantidade: i.qtd, categoria: 'Material' })
+        }));
+        return String(id);
+      },
+
+      async excluirSolicitacao(id) {
+        const apagadas = checar(await sb.from('solicitacoes_materiais').delete().eq('id', id).select('id'));
+        if (!apagadas.length) throw new Error('o pedido não pôde ser excluído (só no mesmo dia, ou por uma administradora).');
+      },
+
+      assinarSolicitacoes(aoMudar) {
+        let espera;
+        const disparar = () => { clearTimeout(espera); espera = setTimeout(aoMudar, 400); };
+        const canal = sb.channel('solicitacoes-materiais');
+        ['solicitacoes_materiais', 'solicitacoes_materiais_itens'].forEach(tabela =>
+          canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, disparar));
+        canal.subscribe();
       },
 
       assinarReservas(aoMudar) {
@@ -2473,7 +2662,7 @@
       // Volta para a tela em que a pessoa estava antes de atualizar a página
       // (sem login, o inventário pede para entrar). A conta do inventário sempre abre na aba dela.
       if (usuariaAtual?.papel === 'inventario' || telaDoEndereco() === 'inventario') mostrarTela('inventario');
-      else if (telaDoEndereco() === 'notebooks') mostrarTela('notebooks');
+      else if (['notebooks', 'materiais'].includes(telaDoEndereco())) mostrarTela(telaDoEndereco());
       guardarTelaNoEndereco(telaAtual); // sem login, o endereço volta para a Escala (o login leva ao inventário se entrar)
 
       document.getElementById('overlay-carregando').classList.add('hidden');
@@ -3200,6 +3389,7 @@
       const quadroAberto = !document.getElementById('modal-quadro-dia').classList.contains('hidden');
       if (quadroAberto && quadroDiaAtual) abrirQuadroDia(quadroDiaAtual);
       if (nb.carregado) desenharNotebooks(); // nomes de professores nas reservas
+      if (mat.carregado) desenharSolicitacoes(); // e nos pedidos de material
     }
 
     /* ---------------- QUADRO GERAL DO DIA ---------------- */
@@ -3861,6 +4051,361 @@
       } catch (e) {
         avisar('Não foi possível cancelar: ' + e.message);
       }
+    }
+
+    /* ==========================================================================
+       SOLICITAÇÃO DE MATERIAIS
+       Aberta a quem tem o link: a pessoa escolhe o próprio nome na lista de
+       professores e pede um ou mais materiais. A lista do Inventário aparece como
+       sugestão (só os nomes, pela função materiais_inventario do banco), mas dá
+       para digitar qualquer material. Sem andamento e sem baixa no estoque: é um
+       registro dos pedidos. Quem pediu cancela no mesmo dia; administradoras
+       excluem a qualquer momento.
+       ========================================================================== */
+
+    const CHAVE_PREF_MAT = 'escala-docente:materiais-preferencias'; // nome e turma lembrados no aparelho
+
+    const mat = {
+      pedidos: [],      // [{ id, professorId, dataUso, turma, obs, criadoEm, itens: [{ material, qtd }] }]
+      carregado: false,
+      erro: '',
+      assinado: false   // tempo real já ligado
+    };
+
+    // Itens do inventário → nomes únicos de material (o mesmo que materiais_inventario() no banco)
+    function materiaisDoInventario(itens) {
+      const vistos = new Map();
+      for (const r of itens) {
+        const nome = String(r.item || '').trim();
+        if (nome && !vistos.has(Fala.norm(nome))) vistos.set(Fala.norm(nome), { nome, tipo: r.tipo || '' });
+      }
+      return [...vistos.values()];
+    }
+
+    function lerPrefMateriais() {
+      try { return JSON.parse(localStorage.getItem(CHAVE_PREF_MAT)) || {}; } catch (e) { return {}; }
+    }
+
+    function guardarPrefMateriais(professorId, turma) {
+      try { localStorage.setItem(CHAVE_PREF_MAT, JSON.stringify({ professorId, turma })); } catch (e) { /* sem armazenamento */ }
+    }
+
+    async function abrirMateriais() {
+      desenharSolicitacoes();
+      await recarregarSolicitacoes();
+      // Supabase: pedidos feitos em outros aparelhos aparecem sozinhos
+      if (USAR_SUPABASE && !mat.assinado) {
+        mat.assinado = true;
+        RepoSupabase.assinarSolicitacoes(() => recarregarSolicitacoes());
+      }
+    }
+
+    async function recarregarSolicitacoes() {
+      try {
+        mat.pedidos = await Repo.listarSolicitacoes(addDiasISO(hojeLocalISO(), -366)); // o último ano
+        mat.carregado = true;
+        mat.erro = '';
+      } catch (e) {
+        console.error('Falha ao carregar as solicitações de materiais', e);
+        mat.erro = e.message;
+      }
+      desenharSolicitacoes();
+    }
+
+    const dataCurta = (iso) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+
+    function podeExcluirSolicitacao(p) {
+      return ehAdmin() || hojeLocalISO(new Date(p.criadoEm)) === hojeLocalISO();
+    }
+
+    // "Homologado · Precisa de instalação": não homologado em vermelho, instalação em âmbar (atenção)
+    function detalheSoftware(i) {
+      const homologado = i.homologado
+        ? '<span class="text-emerald-700 font-semibold">Homologado</span>'
+        : '<span class="text-rose-600 font-semibold">Não homologado</span>';
+      const instalacao = i.precisaInstalacao
+        ? '<span class="text-amber-700 font-semibold">Precisa de instalação</span>'
+        : '<span class="text-slate-500">Sem instalação</span>';
+      return `${homologado} · ${instalacao}`;
+    }
+
+    function solicitacoesFiltradas() {
+      const prof = document.getElementById('mat-filtro-prof').value;
+      const busca = Fala.norm(document.getElementById('mat-filtro-texto').value).trim();
+      return mat.pedidos
+        .filter(p => !prof || p.professorId === prof)
+        .filter(p => !busca || Fala.norm([p.turma, p.obs, nomeDoProfessor(p.professorId), ...p.itens.map(i => `${i.material} ${i.categoria || ''}`)].join(' ')).includes(busca))
+        .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+    }
+
+    function desenharSolicitacoes() {
+      // filtro de professor: mantém a escolha ao redesenhar
+      const filtro = document.getElementById('mat-filtro-prof');
+      const escolhido = filtro.value;
+      filtro.innerHTML = '<option value="">Todos</option>' +
+        DB.listarProfessores().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+      filtro.value = DB.getProfessor(escolhido) ? escolhido : '';
+
+      const lista = document.getElementById('mat-lista');
+      const resumo = document.getElementById('mat-resumo');
+      if (!mat.carregado) {
+        resumo.textContent = '';
+        lista.innerHTML = mat.erro
+          ? `<p class="text-xs text-rose-600">Não foi possível carregar as solicitações: ${esc(mat.erro)}${USAR_SUPABASE ? '<br><span class="text-slate-400">Confira se o supabase/schema.sql atualizado foi executado.</span>' : ''}</p>`
+          : '<p class="text-xs text-slate-400">Carregando solicitações...</p>';
+        return;
+      }
+
+      const pedidos = solicitacoesFiltradas();
+      const totalItens = pedidos.reduce((s, p) => s + p.itens.length, 0);
+      resumo.textContent = `${plural(pedidos.length, 'solicitação', 'solicitações')} · ${plural(totalItens, 'item', 'itens')} · últimos 12 meses`;
+      if (!pedidos.length) {
+        lista.innerHTML = `<p class="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 text-center">${mat.pedidos.length ? 'Nenhuma solicitação com esse filtro.' : 'Nenhuma solicitação ainda. Toque em Nova solicitação.'}</p>`;
+        return;
+      }
+
+      const hoje = hojeLocalISO();
+      lista.innerHTML = pedidos.map(p => {
+        const criado = new Date(p.criadoEm);
+        const quando = `${criado.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })} às ${criado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+        const paraQuando = !p.dataUso ? ''
+          : p.dataUso === hoje ? '<span class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Para hoje</span>'
+          : `<span class="text-[11px] font-semibold ${p.dataUso > hoje ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-500'} px-2 py-0.5 rounded-full">Para ${dataCurta(p.dataUso)}</span>`;
+        const excluir = podeExcluirSolicitacao(p)
+          ? `<button onclick="excluirSolicitacaoMateriais('${esc(p.id)}')" class="shrink-0 text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg">${hojeLocalISO(criado) === hoje ? 'Cancelar' : 'Excluir'}</button>`
+          : '';
+        return `
+          <article class="border border-slate-200 rounded-xl p-3 sm:p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-900">${esc(nomeDoProfessor(p.professorId))}</p>
+                <p class="text-[11px] text-slate-500">Pedido em ${quando}${p.turma ? ` · ${esc(p.turma)}` : ''}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">${paraQuando}${excluir}</div>
+            </div>
+            <ul class="mt-2 divide-y divide-slate-100 border-t border-slate-100">
+              ${p.itens.map(i => `
+                <li class="py-1.5 flex items-baseline gap-3 text-sm">
+                  <span class="w-12 shrink-0 text-right font-bold tabular-nums text-slate-900">${esc(i.qtd)}</span>
+                  <span class="min-w-0 text-slate-700">
+                    ${i.categoria === 'Software' ? '<span class="text-[10px] font-bold uppercase tracking-wide bg-violet-100 text-violet-800 px-1.5 py-0.5 rounded mr-1">Software</span>' : ''}${esc(i.material)}
+                    ${i.categoria === 'Software' ? `<span class="block text-[11px] text-slate-500 mt-0.5">${detalheSoftware(i)}</span>` : ''}
+                  </span>
+                </li>`).join('')}
+            </ul>
+            ${p.obs ? `<p class="mt-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 whitespace-pre-line">${esc(p.obs)}</p>` : ''}
+          </article>`;
+      }).join('');
+    }
+
+    async function excluirSolicitacaoMateriais(id) {
+      const p = mat.pedidos.find(x => x.id === id);
+      if (!p) return;
+      if (!await confirmar(`Excluir a solicitação de ${nomeDoProfessor(p.professorId)}?\n${plural(p.itens.length, 'item', 'itens')}: ${p.itens.map(i => `${i.qtd} × ${i.material}`).join(', ')}`)) return;
+      try {
+        await Repo.excluirSolicitacao(id);
+      } catch (e) {
+        return avisar('Não foi possível excluir: ' + e.message);
+      }
+      await recarregarSolicitacoes();
+    }
+
+    /* ---------------- JANELA DE NOVA SOLICITAÇÃO ---------------- */
+
+    function msgMateriais(texto, erro) {
+      const el = document.getElementById('mat-msg');
+      el.textContent = texto;
+      el.className = 'min-h-[1rem] text-xs font-semibold ' + (erro ? 'text-rose-600' : 'text-emerald-700');
+    }
+
+    const CLASSE_CAMPO_MAT = 'w-full min-w-0 bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900';
+
+    // Uma linha por item: categoria (Material ou Software), nome, quantidade e, no software,
+    // se é homologado e se precisa de instalação (obrigatórios)
+    function adicionarLinhaMaterial(focar) {
+      const linha = document.createElement('div');
+      linha.className = 'mat-linha border border-slate-200 rounded-xl p-2 space-y-2';
+      linha.innerHTML = `
+        <div class="grid grid-cols-[1fr_4.5rem_2.25rem] sm:grid-cols-[7.5rem_1fr_4.5rem_2.25rem] gap-2 items-center">
+          <select class="mat-categoria col-span-3 sm:col-span-1 ${CLASSE_CAMPO_MAT}" aria-label="Categoria">
+            <option value="Material">Material</option>
+            <option value="Software">Software</option>
+          </select>
+          <input class="mat-material ${CLASSE_CAMPO_MAT}" list="mat-sugestoes" maxlength="200" placeholder="Material" aria-label="Material">
+          <input class="mat-qtd ${CLASSE_CAMPO_MAT} text-center font-semibold" type="number" min="1" max="100000" inputmode="numeric" value="1" aria-label="Quantidade">
+          <button type="button" class="mat-remover botao-icone w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Remover item">${icone('fechar', 'w-4 h-4')}</button>
+        </div>
+        <div class="mat-software hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select class="mat-homologado ${CLASSE_CAMPO_MAT}" aria-label="O software é homologado?">
+            <option value="">É homologado?</option>
+            <option value="sim">Homologado: Sim</option>
+            <option value="nao">Homologado: Não</option>
+          </select>
+          <select class="mat-instalacao ${CLASSE_CAMPO_MAT}" aria-label="Precisa de instalação?">
+            <option value="">Precisa de instalação?</option>
+            <option value="sim">Instalação: Sim</option>
+            <option value="nao">Instalação: Não</option>
+          </select>
+        </div>`;
+      const material = linha.querySelector('.mat-material');
+      linha.querySelector('.mat-remover').onclick = () => removerLinhaMaterial(linha);
+      linha.querySelector('.mat-categoria').onchange = () => mudarCategoriaLinha(linha);
+      linha.querySelectorAll('.mat-homologado, .mat-instalacao').forEach(el => el.addEventListener('change', () => el.classList.remove('ring-2', 'ring-rose-400')));
+      // Enter no nome passa para a quantidade; na quantidade, abre uma linha nova
+      material.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); linha.querySelector('.mat-qtd').select(); } });
+      linha.querySelector('.mat-qtd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); adicionarLinhaMaterial(true); } });
+      document.getElementById('mat-itens').appendChild(linha);
+      if (focar) material.focus();
+    }
+
+    // Software: mostra os dois campos dele e tira as sugestões do Inventário
+    function mudarCategoriaLinha(linha) {
+      const software = linha.querySelector('.mat-categoria').value === 'Software';
+      const material = linha.querySelector('.mat-material');
+      linha.querySelector('.mat-software').classList.toggle('hidden', !software);
+      material.placeholder = software ? 'Nome do software' : 'Material';
+      material.setAttribute('aria-label', software ? 'Nome do software' : 'Material');
+      if (software) material.removeAttribute('list'); else material.setAttribute('list', 'mat-sugestoes');
+      linha.querySelectorAll('.mat-homologado, .mat-instalacao').forEach(el => { el.value = ''; el.classList.remove('ring-2', 'ring-rose-400'); });
+    }
+
+    function removerLinhaMaterial(linha) {
+      const linhas = document.querySelectorAll('#mat-itens .mat-linha');
+      if (linhas.length > 1) return linha.remove();
+      linha.querySelector('.mat-categoria').value = 'Material';
+      mudarCategoriaLinha(linha);
+      linha.querySelector('.mat-material').value = '';
+      linha.querySelector('.mat-qtd').value = 1;
+    }
+
+    async function abrirSolicitacaoMateriais() {
+      const pref = lerPrefMateriais();
+      const select = document.getElementById('mat-prof');
+      select.innerHTML = '<option value="">Escolha o seu nome</option>' +
+        DB.listarProfessores().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+      select.value = DB.getProfessor(pref.professorId) ? pref.professorId : '';
+      const data = document.getElementById('mat-data');
+      data.value = '';
+      data.min = hojeLocalISO();
+      document.getElementById('mat-turma').value = pref.turma || '';
+      document.getElementById('mat-turmas').innerHTML = [...new Set(DB.listarTurmas().map(t => t.nome))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })).map(n => `<option value="${esc(n)}"></option>`).join('');
+      document.getElementById('mat-obs').value = '';
+      document.getElementById('mat-itens').innerHTML = '';
+      adicionarLinhaMaterial(false);
+      msgMateriais('');
+      document.getElementById('mat-botao').disabled = false;
+      document.getElementById('modal-materiais').classList.remove('hidden');
+      if (window.innerWidth >= 640) (select.value ? document.querySelector('#mat-itens .mat-material') : select).focus();
+
+      // sugestões do Inventário (se falhar, dá para digitar mesmo assim)
+      try {
+        const materiais = await Repo.materiaisInventario();
+        document.getElementById('mat-sugestoes').innerHTML = materiais
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }))
+          .map(m => `<option value="${esc(m.nome)}">${esc(m.tipo)}</option>`).join('');
+      } catch (e) {
+        console.error('Falha ao carregar os materiais do inventário', e);
+      }
+    }
+
+    async function enviarSolicitacaoMateriais() {
+      const select = document.getElementById('mat-prof');
+      const professorId = select.value;
+      if (!professorId) { msgMateriais('Escolha o seu nome na lista de professores.', true); select.focus(); return; }
+
+      const itens = [];
+      for (const linha of document.querySelectorAll('#mat-itens .mat-linha')) {
+        const campo = linha.querySelector('.mat-material');
+        const material = campo.value.trim();
+        if (!material) continue;
+        const qtd = Number(linha.querySelector('.mat-qtd').value);
+        if (!Number.isInteger(qtd) || qtd < 1 || qtd > 100000) {
+          msgMateriais(`Confira a quantidade de "${material}" (número inteiro, a partir de 1).`, true);
+          linha.querySelector('.mat-qtd').focus();
+          return;
+        }
+        const categoria = linha.querySelector('.mat-categoria').value;
+        if (categoria !== 'Software') {
+          itens.push({ material, qtd, categoria: 'Material' });
+          continue;
+        }
+        // Software: os dois campos são obrigatórios
+        const faltando = [...linha.querySelectorAll('.mat-homologado, .mat-instalacao')].filter(el => !el.value);
+        if (faltando.length) {
+          faltando.forEach(el => el.classList.add('ring-2', 'ring-rose-400'));
+          msgMateriais(`Para o software "${material}", informe se é homologado e se precisa de instalação.`, true);
+          faltando[0].focus();
+          return;
+        }
+        itens.push({
+          material, qtd, categoria,
+          homologado: linha.querySelector('.mat-homologado').value === 'sim',
+          precisaInstalacao: linha.querySelector('.mat-instalacao').value === 'sim'
+        });
+      }
+      if (!itens.length) {
+        msgMateriais('Inclua pelo menos um item (material ou software).', true);
+        document.querySelector('#mat-itens .mat-material')?.focus();
+        return;
+      }
+      if (itens.length > 50) return msgMateriais('No máximo 50 itens por solicitação.', true);
+      const dataUso = document.getElementById('mat-data').value;
+      if (dataUso && dataUso < hojeLocalISO()) return msgMateriais('A data de uso já passou.', true);
+      const turma = document.getElementById('mat-turma').value.trim();
+      const obs = document.getElementById('mat-obs').value.trim();
+
+      const botao = document.getElementById('mat-botao');
+      botao.disabled = true;
+      try {
+        await Repo.criarSolicitacao({ professorId, dataUso, turma, obs, itens });
+      } catch (e) {
+        botao.disabled = false;
+        return msgMateriais('Não foi possível enviar: ' + e.message, true);
+      }
+      guardarPrefMateriais(professorId, turma);
+      await recarregarSolicitacoes();
+      // limpa os materiais para uma próxima solicitação; nome e turma continuam
+      document.getElementById('mat-itens').innerHTML = '';
+      adicionarLinhaMaterial(false);
+      document.getElementById('mat-obs').value = '';
+      document.getElementById('mat-data').value = '';
+      botao.disabled = false;
+      msgMateriais(`Solicitação enviada: ${plural(itens.length, 'item', 'itens')}, para ${nomeDoProfessor(professorId)}.`);
+    }
+
+    // Planilha com os pedidos do filtro atual: uma linha por item
+    function baixarPlanilhaSolicitacoes() {
+      const pedidos = solicitacoesFiltradas();
+      if (!pedidos.length) return avisar('Nenhuma solicitação para exportar.');
+      const simNao = (i, v) => i.categoria === 'Software' ? (v ? 'Sim' : 'Não') : '';
+      const linhas = pedidos.flatMap(p => p.itens.map(i => [
+        new Date(p.criadoEm), nomeDoProfessor(p.professorId),
+        p.dataUso ? p.dataUso.split('-').reverse().join('/') : '', p.turma,
+        i.categoria || 'Material', i.material, Number(i.qtd) || 0,
+        simNao(i, i.homologado), simNao(i, i.precisaInstalacao), p.obs
+      ]));
+      const geradoEm = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      const planilha = gerarXlsx([{
+        nome: 'Solicitações',
+        titulo: 'Solicitação de Materiais',
+        subtitulo: `Gerado em ${geradoEm} · ${plural(pedidos.length, 'solicitação', 'solicitações')} · ${plural(linhas.length, 'item', 'itens')}`,
+        colunas: [
+          { titulo: 'Pedido em', tipo: 'data', min: 17, max: 18 },
+          { titulo: 'Professor', tipo: 'texto', min: 16, max: 30 },
+          { titulo: 'Para quando', tipo: 'centro', min: 12, max: 14 },
+          { titulo: 'Turma/finalidade', tipo: 'texto', min: 14, max: 30 },
+          { titulo: 'Categoria', tipo: 'centro', min: 11, max: 12 },
+          { titulo: 'Item', tipo: 'longo', min: 24, max: 48 },
+          { titulo: 'Quantidade', tipo: 'numero', min: 12, max: 14 },
+          { titulo: 'Homologado', tipo: 'centro', min: 12, max: 13 },
+          { titulo: 'Precisa de instalação', tipo: 'centro', min: 12, max: 22 },
+          { titulo: 'Observação', tipo: 'longo', min: 20, max: 48 }
+        ],
+        linhas,
+        total: { rotulo: 'TOTAL', soma: [6], contar: 5 }
+      }]);
+      baixarArquivo(planilha, `solicitacoes_materiais_${hojeLocalISO()}.xlsx`);
     }
 
     /* ==========================================================================
