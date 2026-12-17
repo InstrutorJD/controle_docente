@@ -382,8 +382,18 @@
           <label for="mat-filtro-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
           <select id="mat-filtro-prof" onchange="desenharSolicitacoes()" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
         </div>
+        <div class="w-32">
+          <label for="mat-filtro-bim" class="text-[11px] text-slate-500 font-medium block mb-1">Bimestre</label>
+          <select id="mat-filtro-bim" onchange="desenharSolicitacoes()" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="">Todos</option>
+            <option value="1">1º</option>
+            <option value="2">2º</option>
+            <option value="3">3º</option>
+            <option value="4">4º</option>
+          </select>
+        </div>
         <div class="flex-1 min-w-[10rem]">
-          <label for="mat-filtro-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Material ou turma</label>
+          <label for="mat-filtro-texto" class="text-[11px] text-slate-500 font-medium block mb-1">Item, UC ou turma</label>
           <input id="mat-filtro-texto" type="search" oninput="desenharSolicitacoes()" placeholder="Buscar..." class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
         </div>
         <button onclick="baixarPlanilhaSolicitacoes()" class="flex items-center gap-2 border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-lg">
@@ -463,7 +473,18 @@
 
       <div>
         <label for="mat-prof" class="text-[11px] text-slate-500 font-medium block mb-1">Professor</label>
-        <select id="mat-prof" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+        <select id="mat-prof" onchange="sugerirUnidadesCurriculares()" class="w-full bg-slate-50 border-0 rounded-lg p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"></select>
+      </div>
+
+      <div>
+        <label for="mat-uc" class="text-[11px] text-slate-500 font-medium block mb-1">Unidade Curricular</label>
+        <input id="mat-uc" list="mat-ucs" maxlength="150" placeholder="Ex.: Fundamentos de Redes" oninput="this.classList.remove('ring-2', 'ring-rose-400')" class="w-full bg-slate-50 border-0 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-slate-900">
+        <datalist id="mat-ucs"></datalist>
+      </div>
+
+      <div>
+        <span id="mat-bim-rotulo" class="text-[11px] text-slate-500 font-medium block mb-1">Bimestre em que geralmente vai usar (um ou mais)</span>
+        <div id="mat-bimestres" class="grid grid-cols-5 gap-1.5 rounded-lg" role="group" aria-labelledby="mat-bim-rotulo"></div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1447,10 +1468,13 @@
       async criarSolicitacao(d) {
         if (!d.itens.length) throw new Error('inclua pelo menos um material.');
         if (d.dataUso && d.dataUso < hojeLocalISO()) throw new Error('a data de uso já passou.');
+        if (!d.uc || !d.uc.trim()) throw new Error('informe a unidade curricular.');
+        if (!d.bimestres?.length || d.bimestres.some(b => ![1, 2, 3, 4].includes(b))) throw new Error('escolha pelo menos um bimestre (1º a 4º).');
         const banco = lerSolicitacoesLocal();
         const id = String(banco.proximoId++);
         banco.pedidos.push({
           id, professorId: d.professorId, dataUso: d.dataUso || '', turma: d.turma || '', obs: d.obs || '',
+          uc: d.uc.trim(), bimestres: [...new Set(d.bimestres)].sort(),
           criadoEm: new Date().toISOString(), itens: d.itens.map(i => ({
             material: i.material.trim(), qtd: i.qtd, categoria: i.categoria || 'Material',
             homologado: i.categoria === 'Software' ? !!i.homologado : null,
@@ -1550,6 +1574,7 @@
       solicitacao: (r) => ({
         id: String(r.id), professorId: String(r.professor_id), dataUso: r.data_uso || '', turma: r.turma || '',
         obs: r.observacao || '', criadoEm: r.criado_em,
+        uc: r.unidade_curricular || '', bimestres: (r.bimestres || []).map(Number),
         itens: (r.solicitacoes_materiais_itens || []).slice().sort((a, b) => a.id - b.id).map(i => ({
           material: i.material, qtd: i.quantidade, categoria: i.categoria || 'Material',
           homologado: i.homologado ?? null, precisaInstalacao: i.precisa_instalacao ?? null
@@ -1753,7 +1778,7 @@
       async criarSolicitacao(d) {
         const id = checar(await sb.rpc('criar_solicitacao_materiais', {
           p_professor_id: Number(d.professorId), p_data_uso: d.dataUso || null, p_turma: d.turma || null,
-          p_observacao: d.obs || null,
+          p_observacao: d.obs || null, p_unidade_curricular: d.uc, p_bimestres: d.bimestres,
           p_itens: d.itens.map(i => i.categoria === 'Software'
             ? { material: i.material, quantidade: i.qtd, categoria: 'Software', homologado: !!i.homologado, precisa_instalacao: !!i.precisaInstalacao }
             : { material: i.material, quantidade: i.qtd, categoria: 'Material' })
@@ -4066,11 +4091,63 @@
     const CHAVE_PREF_MAT = 'escala-docente:materiais-preferencias'; // nome e turma lembrados no aparelho
 
     const mat = {
-      pedidos: [],      // [{ id, professorId, dataUso, turma, obs, criadoEm, itens: [{ material, qtd }] }]
+      pedidos: [],      // [{ id, professorId, dataUso, turma, obs, uc, bimestres: [1..4], criadoEm, itens: [{ material, qtd, ... }] }]
       carregado: false,
       erro: '',
-      assinado: false   // tempo real já ligado
+      assinado: false,  // tempo real já ligado
+      bimestres: new Set() // bimestres marcados na janela de nova solicitação
     };
+
+    const BIMESTRES = [1, 2, 3, 4];
+
+    // [1, 3] → "1º e 3º bimestres"; os quatro → "Todos os bimestres"
+    function textoBimestres(lista) {
+      const b = [...new Set(lista || [])].sort();
+      if (!b.length) return '';
+      if (b.length === 4) return 'Todos os bimestres';
+      const nomes = b.map(n => `${n}º`);
+      return (nomes.length === 1 ? nomes[0] : nomes.slice(0, -1).join(', ') + ' e ' + nomes.at(-1)) + (b.length === 1 ? ' bimestre' : ' bimestres');
+    }
+
+    // Botões 1º a 4º (cada um liga/desliga) e "Todos" (marca os quatro, ou desmarca se já estavam)
+    function desenharBimestresMat() {
+      const marcados = mat.bimestres;
+      const todos = marcados.size === 4;
+      const botao = (rotulo, ativo, acao, extra = '') => `
+        <button type="button" onclick="${acao}" aria-pressed="${ativo}"
+          class="py-2.5 rounded-lg text-sm font-semibold border ${extra} ${ativo ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${rotulo}</button>`;
+      document.getElementById('mat-bimestres').innerHTML =
+        BIMESTRES.map(b => botao(`${b}º`, marcados.has(b), `alternarBimestreMat(${b})`)).join('') +
+        botao('Todos', todos, 'alternarTodosBimestresMat()');
+    }
+
+    function alternarBimestreMat(b) {
+      if (mat.bimestres.has(b)) mat.bimestres.delete(b); else mat.bimestres.add(b);
+      document.getElementById('mat-bimestres').classList.remove('ring-2', 'ring-rose-400');
+      desenharBimestresMat();
+    }
+
+    function alternarTodosBimestresMat() {
+      mat.bimestres = mat.bimestres.size === 4 ? new Set() : new Set(BIMESTRES);
+      document.getElementById('mat-bimestres').classList.remove('ring-2', 'ring-rose-400');
+      desenharBimestresMat();
+    }
+
+    // Sugestões de unidade curricular: a disciplina do professor escolhido e as UCs já pedidas
+    // (as dele primeiro)
+    function sugerirUnidadesCurriculares() {
+      const professorId = document.getElementById('mat-prof').value;
+      const vistos = new Map();
+      const incluir = (nome) => { const n = String(nome || '').trim(); if (n && !vistos.has(Fala.norm(n))) vistos.set(Fala.norm(n), n); };
+      incluir(DB.getProfessor(professorId)?.disc);
+      mat.pedidos.filter(p => p.professorId === professorId).forEach(p => incluir(p.uc));
+      const doProfessor = vistos.size;
+      mat.pedidos.forEach(p => incluir(p.uc));
+      const nomes = [...vistos.values()];
+      const resto = nomes.slice(doProfessor).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      document.getElementById('mat-ucs').innerHTML = [...nomes.slice(0, doProfessor), ...resto]
+        .map(n => `<option value="${esc(n)}"></option>`).join('');
+    }
 
     // Itens do inventário → nomes únicos de material (o mesmo que materiais_inventario() no banco)
     function materiaisDoInventario(itens) {
@@ -4086,8 +4163,8 @@
       try { return JSON.parse(localStorage.getItem(CHAVE_PREF_MAT)) || {}; } catch (e) { return {}; }
     }
 
-    function guardarPrefMateriais(professorId, turma) {
-      try { localStorage.setItem(CHAVE_PREF_MAT, JSON.stringify({ professorId, turma })); } catch (e) { /* sem armazenamento */ }
+    function guardarPrefMateriais(professorId, turma, uc) {
+      try { localStorage.setItem(CHAVE_PREF_MAT, JSON.stringify({ professorId, turma, uc })); } catch (e) { /* sem armazenamento */ }
     }
 
     async function abrirMateriais() {
@@ -4132,9 +4209,11 @@
     function solicitacoesFiltradas() {
       const prof = document.getElementById('mat-filtro-prof').value;
       const busca = Fala.norm(document.getElementById('mat-filtro-texto').value).trim();
+      const bim = Number(document.getElementById('mat-filtro-bim').value) || 0;
       return mat.pedidos
         .filter(p => !prof || p.professorId === prof)
-        .filter(p => !busca || Fala.norm([p.turma, p.obs, nomeDoProfessor(p.professorId), ...p.itens.map(i => `${i.material} ${i.categoria || ''}`)].join(' ')).includes(busca))
+        .filter(p => !bim || (p.bimestres || []).includes(bim))
+        .filter(p => !busca || Fala.norm([p.uc, p.turma, p.obs, nomeDoProfessor(p.professorId), ...p.itens.map(i => `${i.material} ${i.categoria || ''}`)].join(' ')).includes(busca))
         .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
     }
 
@@ -4179,6 +4258,11 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-sm font-bold text-slate-900">${esc(nomeDoProfessor(p.professorId))}</p>
+                ${p.uc || p.bimestres?.length ? `
+                <p class="text-xs text-slate-700 mt-0.5">
+                  ${p.uc ? `<span class="font-semibold">${esc(p.uc)}</span>` : ''}
+                  ${p.bimestres?.length ? `<span class="inline-block text-[11px] font-semibold bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-full ml-1">${textoBimestres(p.bimestres)}</span>` : ''}
+                </p>` : ''}
                 <p class="text-[11px] text-slate-500">Pedido em ${quando}${p.turma ? ` · ${esc(p.turma)}` : ''}</p>
               </div>
               <div class="flex items-center gap-2 shrink-0">${paraQuando}${excluir}</div>
@@ -4290,13 +4374,20 @@
       document.getElementById('mat-turma').value = pref.turma || '';
       document.getElementById('mat-turmas').innerHTML = [...new Set(DB.listarTurmas().map(t => t.nome))]
         .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })).map(n => `<option value="${esc(n)}"></option>`).join('');
+      const uc = document.getElementById('mat-uc');
+      uc.value = pref.uc || '';
+      uc.classList.remove('ring-2', 'ring-rose-400');
+      sugerirUnidadesCurriculares();
+      mat.bimestres = new Set();
+      document.getElementById('mat-bimestres').classList.remove('ring-2', 'ring-rose-400');
+      desenharBimestresMat();
       document.getElementById('mat-obs').value = '';
       document.getElementById('mat-itens').innerHTML = '';
       adicionarLinhaMaterial(false);
       msgMateriais('');
       document.getElementById('mat-botao').disabled = false;
       document.getElementById('modal-materiais').classList.remove('hidden');
-      if (window.innerWidth >= 640) (select.value ? document.querySelector('#mat-itens .mat-material') : select).focus();
+      if (window.innerWidth >= 640) (!select.value ? select : !uc.value ? uc : document.querySelector('#mat-itens .mat-material')).focus();
 
       // sugestões do Inventário (se falhar, dá para digitar mesmo assim)
       try {
@@ -4313,6 +4404,20 @@
       const select = document.getElementById('mat-prof');
       const professorId = select.value;
       if (!professorId) { msgMateriais('Escolha o seu nome na lista de professores.', true); select.focus(); return; }
+      const campoUc = document.getElementById('mat-uc');
+      const uc = campoUc.value.trim();
+      if (!uc) {
+        campoUc.classList.add('ring-2', 'ring-rose-400');
+        msgMateriais('Informe a unidade curricular.', true);
+        campoUc.focus();
+        return;
+      }
+      const bimestres = [...mat.bimestres].sort();
+      if (!bimestres.length) {
+        document.getElementById('mat-bimestres').classList.add('ring-2', 'ring-rose-400');
+        msgMateriais('Escolha pelo menos um bimestre (ou Todos).', true);
+        return;
+      }
 
       const itens = [];
       for (const linha of document.querySelectorAll('#mat-itens .mat-linha')) {
@@ -4358,14 +4463,15 @@
       const botao = document.getElementById('mat-botao');
       botao.disabled = true;
       try {
-        await Repo.criarSolicitacao({ professorId, dataUso, turma, obs, itens });
+        await Repo.criarSolicitacao({ professorId, dataUso, turma, obs, uc, bimestres, itens });
       } catch (e) {
         botao.disabled = false;
         return msgMateriais('Não foi possível enviar: ' + e.message, true);
       }
-      guardarPrefMateriais(professorId, turma);
+      guardarPrefMateriais(professorId, turma, uc);
       await recarregarSolicitacoes();
-      // limpa os materiais para uma próxima solicitação; nome e turma continuam
+      sugerirUnidadesCurriculares();
+      // limpa os materiais para uma próxima solicitação; nome, UC, bimestres e turma continuam
       document.getElementById('mat-itens').innerHTML = '';
       adicionarLinhaMaterial(false);
       document.getElementById('mat-obs').value = '';
@@ -4381,7 +4487,7 @@
       const simNao = (i, v) => i.categoria === 'Software' ? (v ? 'Sim' : 'Não') : '';
       const linhas = pedidos.flatMap(p => p.itens.map(i => [
         new Date(p.criadoEm), nomeDoProfessor(p.professorId),
-        p.dataUso ? p.dataUso.split('-').reverse().join('/') : '', p.turma,
+        p.dataUso ? p.dataUso.split('-').reverse().join('/') : '', p.uc, textoBimestres(p.bimestres), p.turma,
         i.categoria || 'Material', i.material, Number(i.qtd) || 0,
         simNao(i, i.homologado), simNao(i, i.precisaInstalacao), p.obs
       ]));
@@ -4394,6 +4500,8 @@
           { titulo: 'Pedido em', tipo: 'data', min: 17, max: 18 },
           { titulo: 'Professor', tipo: 'texto', min: 16, max: 30 },
           { titulo: 'Para quando', tipo: 'centro', min: 12, max: 14 },
+          { titulo: 'Unidade Curricular', tipo: 'texto', min: 18, max: 36 },
+          { titulo: 'Bimestres', tipo: 'centro', min: 14, max: 22 },
           { titulo: 'Turma/finalidade', tipo: 'texto', min: 14, max: 30 },
           { titulo: 'Categoria', tipo: 'centro', min: 11, max: 12 },
           { titulo: 'Item', tipo: 'longo', min: 24, max: 48 },
@@ -4403,7 +4511,7 @@
           { titulo: 'Observação', tipo: 'longo', min: 20, max: 48 }
         ],
         linhas,
-        total: { rotulo: 'TOTAL', soma: [6], contar: 5 }
+        total: { rotulo: 'TOTAL', soma: [8], contar: 7 }
       }]);
       baixarArquivo(planilha, `solicitacoes_materiais_${hojeLocalISO()}.xlsx`);
     }

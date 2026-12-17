@@ -111,6 +111,8 @@ O nome, o turno e a case ficam lembrados no aparelho.
 A aba **Solicitação de Materiais** (menu lateral) é aberta a quem tem o link, sem login, como a dos Notebooks. O professor toca em **Nova solicitação** e preenche:
 
 - o seu nome (fica lembrado no aparelho);
+- a **Unidade Curricular** (obrigatória; sugere a disciplina do professor e as UCs já pedidas);
+- o **bimestre** em que geralmente vai usar (obrigatório): marque um ou mais entre 1º, 2º, 3º e 4º, ou **Todos**;
 - para quando e a turma ou finalidade (os dois são opcionais);
 - um ou mais itens, com a quantidade. Cada item é da categoria **Material** ou **Software**:
   - **Material**: a lista sugere os itens do Inventário, mas aceita qualquer material digitado;
@@ -119,8 +121,8 @@ A aba **Solicitação de Materiais** (menu lateral) é aberta a quem tem o link,
 
 **Mais detalhes:**
 
-- A lista mostra as solicitações dos últimos 12 meses, da mais nova para a mais antiga, com filtro por professor e busca por material ou turma.
-- **Planilha** baixa um .xlsx com as solicitações do filtro, uma linha por item, com as colunas Categoria, Homologado e Precisa de instalação.
+- A lista mostra as solicitações dos últimos 12 meses, da mais nova para a mais antiga, com filtro por professor e por bimestre e busca por item, UC ou turma. Cada pedido mostra a UC e os bimestres (ex.: *1º e 3º bimestres*, *Todos os bimestres*).
+- **Planilha** baixa um .xlsx com as solicitações do filtro, uma linha por item, com as colunas Unidade Curricular, Bimestres, Categoria, Homologado e Precisa de instalação.
 - Não há andamento (pendente, atendida...) e o estoque do Inventário não muda: a solicitação é só um registro.
 - Quem pediu pode cancelar no mesmo dia; depois disso, só administradoras excluem.
 - Quem não está logado vê só os nomes dos materiais do Inventário (função `materiais_inventario()`), sem sala, quantidade ou patrimônio.
@@ -171,5 +173,5 @@ No modo navegador (sem Supabase), o inventário fica só no `localStorage`, e a 
 - **inventario_salas**: nomes de salas/locais (sem repetir, sem diferenciar maiúsculas)
 - **inventario_categorias**: nome e tipo (`Equipamento/Ferramenta` ou `Consumo`)
 - **reservas_notebooks**: professor (apagada junto se o professor for excluído), case, quantidade, se é a case inteira, dia e turno (`Manhã`, `Tarde`, `Noite`)
-- **solicitacoes_materiais**: professor (apagada junto se o professor for excluído), para quando, turma ou finalidade, observação e data do pedido
+- **solicitacoes_materiais**: professor (apagada junto se o professor for excluído), unidade curricular, bimestres (`{1,3}`, de 1 a 4), para quando, turma ou finalidade, observação e data do pedido
 - **solicitacoes_materiais_itens**: os itens de cada solicitação (nome, quantidade, categoria `Material` ou `Software` e, no software, `homologado` e `precisa_instalacao`), apagados junto com ela

@@ -574,7 +574,18 @@ alter table public.solicitacoes_materiais_itens add constraint solicitacoes_iten
   or (categoria = 'Software' and homologado is not null and precisa_instalacao is not null)
 );
 
+-- Unidade curricular e bimestres em que o pedido será usado (um ou mais, de 1 a 4).
+-- Obrigatórios nos pedidos novos (a função abaixo confere); pedidos antigos ficam vazios.
+alter table public.solicitacoes_materiais add column if not exists unidade_curricular text;
+alter table public.solicitacoes_materiais add column if not exists bimestres          smallint[];
+alter table public.solicitacoes_materiais drop constraint if exists solicitacoes_materiais_bimestres_validos;
+alter table public.solicitacoes_materiais add constraint solicitacoes_materiais_bimestres_validos check (
+  bimestres is null or (cardinality(bimestres) between 1 and 4 and bimestres <@ array[1, 2, 3, 4]::smallint[])
+);
+
 comment on table  public.solicitacoes_materiais          is 'Pedidos de material feitos pelos professores.';
+comment on column public.solicitacoes_materiais.unidade_curricular is 'Unidade curricular em que o material será usado.';
+comment on column public.solicitacoes_materiais.bimestres          is 'Bimestres (1 a 4) em que geralmente será usado; os quatro = o ano todo.';
 comment on column public.solicitacoes_materiais.data_uso is 'Para quando o material é necessário (opcional).';
 comment on column public.solicitacoes_materiais.turma    is 'Turma ou finalidade (opcional), como texto.';
 comment on table  public.solicitacoes_materiais_itens    is 'Itens de cada pedido de material.';
@@ -607,13 +618,17 @@ grant execute on function public.materiais_inventario() to anon, authenticated;
 -- Grava o pedido e os itens de uma vez. p_itens = [{ "material": "...", "quantidade": 2,
 --   "categoria": "Material" | "Software", "homologado": true/false, "precisa_instalacao": true/false }, ...]
 -- (homologado e precisa_instalacao só para Software, e aí são obrigatórios).
+-- p_unidade_curricular e p_bimestres (1 a 4, um ou mais) são obrigatórios.
 -- Devolve o id do pedido.
+drop function if exists public.criar_solicitacao_materiais(bigint, date, text, text, jsonb); -- versão sem UC/bimestres
 create or replace function public.criar_solicitacao_materiais(
-  p_professor_id bigint,
-  p_data_uso     date,
-  p_turma        text,
-  p_observacao   text,
-  p_itens        jsonb
+  p_professor_id       bigint,
+  p_data_uso           date,
+  p_turma              text,
+  p_observacao         text,
+  p_itens              jsonb,
+  p_unidade_curricular text,
+  p_bimestres          smallint[]
 )
 returns bigint
 language plpgsql
@@ -636,11 +651,19 @@ begin
   if p_data_uso is not null and p_data_uso < (now() at time zone 'America/Sao_Paulo')::date then
     raise exception 'A data de uso já passou.';
   end if;
+  if length(btrim(coalesce(p_unidade_curricular, ''))) = 0 then
+    raise exception 'Informe a unidade curricular.';
+  end if;
+  if p_bimestres is null or cardinality(p_bimestres) = 0 or not (p_bimestres <@ array[1, 2, 3, 4]::smallint[]) then
+    raise exception 'Escolha pelo menos um bimestre (1º a 4º).';
+  end if;
 
-  insert into public.solicitacoes_materiais (professor_id, data_uso, turma, observacao)
+  insert into public.solicitacoes_materiais (professor_id, data_uso, turma, observacao, unidade_curricular, bimestres)
   values (p_professor_id, p_data_uso,
           nullif(left(btrim(coalesce(p_turma, '')), 120), ''),
-          nullif(left(btrim(coalesce(p_observacao, '')), 1000), ''))
+          nullif(left(btrim(coalesce(p_observacao, '')), 1000), ''),
+          left(btrim(p_unidade_curricular), 150),
+          (select array_agg(distinct b order by b) from unnest(p_bimestres) b))
   returning id into novo_id;
 
   for item in select * from jsonb_array_elements(p_itens) loop
@@ -665,8 +688,8 @@ begin
 end;
 $$;
 
-revoke all on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb) from public;
-grant execute on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb) to anon, authenticated;
+revoke all on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb, text, smallint[]) from public;
+grant execute on function public.criar_solicitacao_materiais(bigint, date, text, text, jsonb, text, smallint[]) to anon, authenticated;
 
 alter table public.solicitacoes_materiais       enable row level security;
 alter table public.solicitacoes_materiais_itens enable row level security;
